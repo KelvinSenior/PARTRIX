@@ -1,4 +1,5 @@
 import Link from "next/link";
+import Image from "next/image";
 import {
   ArrowRight,
   BarChart3,
@@ -164,6 +165,23 @@ function ScreenshotPlaceholder({
   className?: string;
 }) {
   const assetPath = `/screenshots/${name}`;
+  const screenshotExists =
+    name === "overview.png" || name === "inventory.png" || name === "bookings.png";
+
+  if (screenshotExists) {
+    return (
+      <figure className={`relative min-h-72 overflow-hidden sm:min-h-96 ${className}`}>
+        <Image
+          src={assetPath}
+          alt={label}
+          fill
+          sizes="(max-width: 1024px) 100vw, 50vw"
+          className="object-contain"
+          preload={name === "overview.png"}
+        />
+      </figure>
+    );
+  }
 
   return (
     <figure
