@@ -36,7 +36,8 @@ Partrix provides a complete workflow for rental businesses, including:
 - JWT session tokens in HTTP-only cookies
 - server-side session validation
 - role-based access control
-- rate limiting for auth endpoints
+- rate limiting for auth endpoints (Postgres-backed)
+- password reset and change password (signs out other sessions)
 - environment-driven secret validation
 
 ### Booking & Customer Management
@@ -191,8 +192,6 @@ Create a `.env` file with the required values:
 DATABASE_URL=postgresql://user:password@localhost:5432/partrix
 JWT_SECRET=your-very-secret-string-with-at-least-32-chars
 NODE_ENV=development
-RATE_LIMIT_WINDOW_SECONDS=60
-RATE_LIMIT_MAX_REQUESTS=10
 ```
 
 ### Required
@@ -200,9 +199,14 @@ RATE_LIMIT_MAX_REQUESTS=10
 - `JWT_SECRET`: JWT signing secret (minimum 32 characters)
 - `NODE_ENV`: `development`, `production`, or `test`
 
-### Optional rate limiting
-- `RATE_LIMIT_WINDOW_SECONDS`
-- `RATE_LIMIT_MAX_REQUESTS`
+### Optional: email (invoices and password resets)
+- `RESEND_API_KEY`: Resend API key
+- `EMAIL_FROM`: sender, e.g. `Partrix <no-reply@yourdomain.com>` (`INVOICE_EMAIL_FROM` is still accepted)
+- `APP_URL`: public base URL used in emailed links, e.g. `https://partrix.app`. Set this in production so reset links always point at your domain.
+
+Until email is configured, invoice sending shows a clear "not configured" message and admins can create one-time password reset links for members from **Settings → Team members**.
+
+Rate limits are stored in Postgres (`RateLimitBucket`) and configured in `lib/rateLimiter.ts`.
 
 ## Local Setup
 
@@ -254,7 +258,23 @@ npm run lint
 - Bookings enforce item availability by checking overlapping reservations.
 - Customer creation is automatic when a booking is made with a new email.
 - Inventory and booking flows are linked so stock counts are updated during booking creation.
-- Rate limiting uses an in-memory store for auth endpoints.
+- Rate limiting is stored in Postgres so it holds across serverless instances (login is limited per account and per IP).
+- The signed-in user and workspace settings are memoised per request with React `cache()` (`lib/tenant.ts`, `services/settings.ts`).
+- Uploaded images are compressed with sharp and stored in the `StoredImage` table, served from `/api/images/{id}` with immutable caching.
+- Lists are paginated with `lib/pagination.ts`; CSV exports stream in batches with no row limit.
+- Changing or resetting a password bumps `User.tokenVersion`, which signs out every other session.
+
+## Upgrading an existing database
+
+Apply the new migrations, then move any old base64 images out of database rows:
+
+```bash
+npm run prisma:migrate        # prisma migrate deploy
+npm run images:migrate -- --dry-run   # preview
+npm run images:migrate        # convert existing inventory images and logos
+```
+
+Logos also convert automatically the first time a workspace's settings are read.
 
 ## Extending the App
 
