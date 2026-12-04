@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getAuthenticatedUser } from "@/lib/apiAuth";
-import { apiError, validationError } from "@/lib/apiErrors";
+import { apiError, apiErrorFromException, validationError } from "@/lib/apiErrors";
 import { customerPayloadSchema } from "@/lib/customerValidation";
 import { listCustomers, createCustomer } from "@/services/customer";
 
@@ -27,14 +27,18 @@ export async function GET(request: Request) {
     return validationError(parsed.error);
   }
 
-  const result = await listCustomers({
-    query: parsed.data.q,
-    sortBy: parsed.data.sortBy,
-    order: parsed.data.order,
-    limit: parsed.data.limit,
-    offset: parsed.data.offset,
-  });
-  return NextResponse.json(result);
+  try {
+    const result = await listCustomers({
+      query: parsed.data.q,
+      sortBy: parsed.data.sortBy,
+      order: parsed.data.order,
+      limit: parsed.data.limit,
+      offset: parsed.data.offset,
+    });
+    return NextResponse.json(result);
+  } catch (error) {
+    return apiErrorFromException(error, "Customers could not be loaded.");
+  }
 }
 
 export async function POST(request: Request) {
@@ -52,6 +56,6 @@ export async function POST(request: Request) {
     const customer = await createCustomer(payload.data);
     return NextResponse.json({ customer }, { status: 201 });
   } catch (err) {
-    return apiError((err as Error).message ?? "Could not create customer.", 500);
+    return apiErrorFromException(err, "Could not create customer.");
   }
 }

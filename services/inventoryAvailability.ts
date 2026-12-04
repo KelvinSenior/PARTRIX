@@ -1,4 +1,5 @@
 import type { Prisma } from "@/app/generated/prisma";
+import { InvalidOperationError } from "@/lib/domainErrors";
 import { prisma } from "@/lib/prisma";
 import type { InventoryStatus } from "@/types/inventory";
 
@@ -50,7 +51,7 @@ function getWindow(window: RentalAvailabilityWindow) {
   const end = utcDayStart(returnDate) + DAY_MS;
 
   if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start) {
-    throw new Error("The requested rental dates are invalid.");
+    throw new InvalidOperationError("The requested rental dates are invalid.");
   }
 
   return { start, end };

@@ -1,30 +1,27 @@
 import { NextResponse } from "next/server";
-import { AUTH_COOKIE_OPTIONS } from "@/lib/cookies";
-import { signToken } from "@/lib/jwt";
 import { registerUser } from "@/services/auth";
-import { UserRole } from "@/types/auth";
 import { signupPayloadSchema } from "@/lib/authValidation";
-import { enforceRateLimit } from "@/lib/rateLimiter";
+import { consumeRateLimit, getRequestIp, rateLimitPolicies } from "@/lib/rateLimiter";
+import { DomainError } from "@/lib/domainErrors";
+import { attachSessionCookie } from "@/lib/session";
 
-function redirectWithError(request: Request, message: string) {
+function redirectWithError(request: Request, message: string, invitationToken?: string | null) {
   const url = new URL("/signup", request.url);
   url.searchParams.set("error", message);
+  if (invitationToken) url.searchParams.set("invite", invitationToken);
   return NextResponse.redirect(url, { status: 303 });
 }
 
 export async function POST(request: Request) {
-  const rateLimit = enforceRateLimit(request, "auth-signup");
-  if (!rateLimit.allowed) {
-    return NextResponse.json(
-      { error: "Too many signup attempts. Try again later." }, 
-      {
-        status: 429,
-        headers: { "Retry-After": String(rateLimit.retryAfter ?? 60) },
-      },
-    );
+  const formData = await request.formData().catch(() => null);
+  if (!formData) return redirectWithError(request, "Signup failed.");
+  const invitationToken = typeof formData.get("invitationToken") === "string" ? String(formData.get("invitationToken")) : null;
+
+  const limited = await consumeRateLimit(`signup:ip:${getRequestIp(request)}`, rateLimitPolicies.signupPerIp);
+  if (!limited.allowed) {
+    return redirectWithError(request, "Too many signup attempts. Please try again later.", invitationToken);
   }
 
-  const formData = await request.formData();
   const parsed = signupPayloadSchema.safeParse({
     organizationName: formData.get("organizationName"),
     invitationToken: formData.get("invitationToken"),
@@ -34,27 +31,15 @@ export async function POST(request: Request) {
   });
 
   if (!parsed.success) {
-    return redirectWithError(request, parsed.error.issues[0]?.message ?? "Signup failed.");
+    return redirectWithError(request, parsed.error.issues[0]?.message ?? "Signup failed.", invitationToken);
   }
 
   try {
     const user = await registerUser(parsed.data);
-    const token = signToken({
-      sub: user.id,
-      email: user.email,
-      role: user.role as UserRole,
-    });
-
-    const response = NextResponse.redirect(new URL("/dashboard", request.url), {
-      status: 303,
-    });
-    response.cookies.set({ ...AUTH_COOKIE_OPTIONS, value: token });
-    return response;
+    const response = NextResponse.redirect(new URL("/dashboard", request.url), { status: 303 });
+    return attachSessionCookie(response, user);
   } catch (error) {
-    return redirectWithError(
-      request,
-      (error as Error)?.message ?? "Signup failed.",
-    );
+    if (!(error instanceof DomainError)) console.error("[auth] Signup failed unexpectedly", error);
+    return redirectWithError(request, error instanceof DomainError ? error.message : "Signup failed. Please try again.", invitationToken);
   }
 }
-

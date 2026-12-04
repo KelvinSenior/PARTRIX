@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getAuthenticatedUser } from "@/lib/apiAuth";
-import { apiError, validationError } from "@/lib/apiErrors";
+import { apiError, apiErrorFromException, validationError } from "@/lib/apiErrors";
 import { customerPayloadSchema } from "@/lib/customerValidation";
 import { getCustomer, updateCustomer, deleteCustomer } from "@/services/customer";
 
@@ -40,10 +40,7 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
     const customer = await updateCustomer(parsedId.data, payload.data);
     return NextResponse.json({ customer });
   } catch (err) {
-    if ((err as any).code === "P2025") {
-      return apiError("Customer not found.", 404);
-    }
-    return apiError((err as Error).message ?? "Could not update customer.", 500);
+    return apiErrorFromException(err, "Could not update customer.", 500, { notFound: "Customer not found." });
   }
 }
 
@@ -55,8 +52,11 @@ export async function DELETE(request: Request, { params }: { params: Promise<{ i
   const user = await getAuthenticatedUser();
   if (!user) return apiError("Authentication required.", 401);
 
-  const deleted = await deleteCustomer(parsedId.data);
-  if (!deleted) return apiError("Customer not found or could not be deleted.", 404);
-
-  return NextResponse.json({ success: true });
+  try {
+    const deleted = await deleteCustomer(parsedId.data);
+    if (!deleted) return apiError("Customer not found.", 404);
+    return NextResponse.json({ success: true });
+  } catch (error) {
+    return apiErrorFromException(error, "Customer could not be deleted.");
+  }
 }

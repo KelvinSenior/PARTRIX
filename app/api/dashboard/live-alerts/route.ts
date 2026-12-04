@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getAuthenticatedUser } from "@/lib/apiAuth";
-import { apiError } from "@/lib/apiErrors";
+import { apiError, apiErrorFromException } from "@/lib/apiErrors";
 import { getLiveAlertCounts } from "@/services/liveAlerts";
 
 export async function GET() {
@@ -16,7 +16,6 @@ export async function GET() {
       { headers: { "Cache-Control": "no-store" } },
     );
   } catch (error) {
-    console.error("[DASHBOARD] Could not load live alerts:", error);
-    return apiError("Live alerts could not be loaded.", 500);
+    return apiErrorFromException(error, "Live alerts could not be loaded.");
   }
 }

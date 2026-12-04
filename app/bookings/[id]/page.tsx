@@ -10,7 +10,7 @@ import BookingStatusControls from "@/components/bookings/BookingStatusControls";
 import InvoiceActions from "@/components/bookings/InvoiceActions";
 import BookingItemEditor from "@/components/bookings/BookingItemEditor";
 import { appCard, appCardInner, appEyebrow } from "@/lib/appStyles";
-import { ArrowLeft, Package, CreditCard } from "lucide-react";
+import { ArrowLeft, CreditCard } from "lucide-react";
 import { listPayments } from "@/services/finance";
 import { getOrganizationSettings } from "@/services/settings";
 import { formatAmount } from "@/lib/branding";

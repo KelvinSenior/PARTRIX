@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { NotFoundError } from "@/lib/domainErrors";
 import { requirePermission } from "@/lib/permissions";
 import { createNotification } from "@/services/notification";
 import type { DamageReportDTO, CreateDamagePayload, ResolveDamagePayload } from "@/types/damage";
@@ -45,12 +46,12 @@ export async function createDamageReport(payload: CreateDamagePayload, reportedB
       },
       select: { id: true },
     });
-    if (!booking) throw new Error("Booking not found.");
+    if (!booking) throw new NotFoundError("Booking not found.");
   }
 
   // adjust inventory quantities
   const item = await prisma.inventoryItem.findFirst({ where: { id: payload.inventoryItemId, organizationId: user.organizationId! } });
-  if (!item) throw new Error("Inventory item not found");
+  if (!item) throw new NotFoundError("Inventory item not found");
 
   const quantity = payload.quantity ?? 1;
 
@@ -102,7 +103,7 @@ export async function resolveDamageReport(id: string, payload: ResolveDamagePayl
   if (!dr) return null;
 
   const item = await prisma.inventoryItem.findFirst({ where: { id: dr.inventoryItemId, organizationId: user.organizationId! } });
-  if (!item) throw new Error("Inventory item not found");
+  if (!item) throw new NotFoundError("Inventory item not found");
 
   // actions: repair -> move damaged -> available; mark_lost -> decrement total & damaged
   if (payload.action === 'repair') {

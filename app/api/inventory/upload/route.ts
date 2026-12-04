@@ -3,7 +3,7 @@ import { getAuthenticatedUser } from "@/lib/apiAuth";
 import { apiError } from "@/lib/apiErrors";
 import { maxImageSize, persistInventoryImage } from "@/lib/imageUpload";
 import { validateFileUpload } from "@/lib/securityUtils";
-import { enforceRateLimit } from "@/lib/rateLimiter";
+import { consumeRateLimit, rateLimitPolicies, rateLimitResponse } from "@/lib/rateLimiter";
 import { hasPermission } from "@/lib/rolePolicy";
 
 export const runtime = "nodejs";
@@ -11,24 +11,17 @@ export const runtime = "nodejs";
 const allowedTypes = new Set(["image/jpeg", "image/png", "image/webp", "image/gif"]);
 
 export async function POST(request: Request) {
-  // Rate limiting for file uploads
-  const rateLimit = enforceRateLimit(request, "inventory-upload");
-  if (!rateLimit.allowed) {
-    return NextResponse.json(
-      { error: "Too many upload attempts. Try again later." },
-      {
-        status: 429,
-        headers: { "Retry-After": String(rateLimit.retryAfter ?? 60) },
-      },
-    );
-  }
-
   const user = await getAuthenticatedUser();
   if (!user) {
     return apiError("You must be signed in to upload inventory images.", 401);
   }
   if (!hasPermission(user.role, "inventory:write")) {
     return apiError("You do not have permission to modify inventory.", 403);
+  }
+
+  const rateLimit = await consumeRateLimit(`upload:user:${user.id}`, rateLimitPolicies.uploadPerUser);
+  if (!rateLimit.allowed) {
+    return rateLimitResponse(rateLimit, "Too many uploads. Please try again later.");
   }
 
   const formData = await request.formData().catch(() => null);

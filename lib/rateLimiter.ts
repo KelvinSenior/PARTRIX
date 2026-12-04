@@ -1,60 +1,88 @@
-import { env } from "@/lib/env";
+import { NextResponse } from "next/server";
+import { prisma } from "@/lib/prisma";
 
-interface RateLimitEntry {
-  count: number;
+export type RateLimitPolicy = {
+  /** Maximum requests allowed per window. */
+  limit: number;
+  /** Window length in seconds. */
+  windowSeconds: number;
+};
+
+export type RateLimitResult = {
+  allowed: boolean;
+  remaining: number;
   resetAt: number;
-}
+  retryAfter?: number;
+};
 
-const rateLimitStore = new Map<string, RateLimitEntry>();
+const FIFTEEN_MINUTES = 15 * 60;
 
-function getRequestIp(request: Request) {
+/** Named policies so limits stay consistent across routes. */
+export const rateLimitPolicies = {
+  loginPerAccount: { limit: 10, windowSeconds: FIFTEEN_MINUTES },
+  loginPerIp: { limit: 50, windowSeconds: FIFTEEN_MINUTES },
+  signupPerIp: { limit: 10, windowSeconds: 60 * 60 },
+  passwordResetPerIp: { limit: 10, windowSeconds: FIFTEEN_MINUTES },
+  passwordResetPerAccount: { limit: 3, windowSeconds: FIFTEEN_MINUTES },
+  passwordChangePerUser: { limit: 10, windowSeconds: FIFTEEN_MINUTES },
+  uploadPerUser: { limit: 60, windowSeconds: 60 * 60 },
+} satisfies Record<string, RateLimitPolicy>;
+
+export function getRequestIp(request: Request) {
+  const realIp = request.headers.get("x-real-ip")?.trim();
+  if (realIp) return realIp;
+
   const forwardedFor = request.headers.get("x-forwarded-for");
-  const remoteAddress = request.headers.get("x-real-ip");
-
-  if (forwardedFor) {
-    return forwardedFor.split(",")[0].trim();
-  }
-
-  if (remoteAddress) {
-    return remoteAddress;
-  }
+  if (forwardedFor) return forwardedFor.split(",")[0].trim();
 
   return "unknown";
 }
 
-export function enforceRateLimit(request: Request, key: string) {
-  const ip = getRequestIp(request);
-  const bucketKey = `${key}:${ip}`;
+/**
+ * Fixed-window rate limiter backed by Postgres, so limits hold across
+ * serverless instances. One atomic upsert per call.
+ * Fails open (allows the request) if the database is unavailable, because
+ * locking every user out is worse than briefly losing the limit.
+ */
+export async function consumeRateLimit(key: string, policy: RateLimitPolicy): Promise<RateLimitResult> {
   const now = Date.now();
-  const windowMs = env.RATE_LIMIT_WINDOW_SECONDS * 1000;
-  const entry = rateLimitStore.get(bucketKey);
+  const windowEnd = new Date(now + policy.windowSeconds * 1000);
 
-  if (!entry || entry.resetAt <= now) {
-    rateLimitStore.set(bucketKey, {
-      count: 1,
-      resetAt: now + windowMs,
-    });
+  try {
+    const rows = await prisma.$queryRaw<Array<{ count: number; resetAt: Date }>>`
+      INSERT INTO "RateLimitBucket" ("key", "count", "resetAt")
+      VALUES (${key}, 1, ${windowEnd})
+      ON CONFLICT ("key") DO UPDATE SET
+        "count" = CASE WHEN "RateLimitBucket"."resetAt" <= NOW() THEN 1 ELSE "RateLimitBucket"."count" + 1 END,
+        "resetAt" = CASE WHEN "RateLimitBucket"."resetAt" <= NOW() THEN EXCLUDED."resetAt" ELSE "RateLimitBucket"."resetAt" END
+      RETURNING "count", "resetAt"`;
 
-    return {
-      allowed: true,
-      remaining: env.RATE_LIMIT_MAX_REQUESTS - 1,
-      resetAt: now + windowMs,
-    };
+    if (Math.random() < 0.01) {
+      void prisma.rateLimitBucket.deleteMany({ where: { resetAt: { lt: new Date(now) } } }).catch(() => undefined);
+    }
+
+    const row = rows[0];
+    const resetAt = new Date(row.resetAt).getTime();
+    const count = Number(row.count);
+    if (count > policy.limit) {
+      return { allowed: false, remaining: 0, resetAt, retryAfter: Math.max(1, Math.ceil((resetAt - now) / 1000)) };
+    }
+    return { allowed: true, remaining: policy.limit - count, resetAt };
+  } catch (error) {
+    console.error("[rate-limit] Falling back to allow; rate limit storage failed.", error);
+    return { allowed: true, remaining: policy.limit, resetAt: windowEnd.getTime() };
   }
+}
 
-  if (entry.count >= env.RATE_LIMIT_MAX_REQUESTS) {
-    return {
-      allowed: false,
-      remaining: 0,
-      retryAfter: Math.ceil((entry.resetAt - now) / 1000),
-      resetAt: entry.resetAt,
-    };
-  }
+/** Consumes every bucket and returns the first one that is exhausted, if any. */
+export async function consumeRateLimits(entries: Array<[key: string, policy: RateLimitPolicy]>) {
+  const results = await Promise.all(entries.map(([key, policy]) => consumeRateLimit(key, policy)));
+  return results.find((result) => !result.allowed) ?? null;
+}
 
-  entry.count += 1;
-  return {
-    allowed: true,
-    remaining: env.RATE_LIMIT_MAX_REQUESTS - entry.count,
-    resetAt: entry.resetAt,
-  };
+export function rateLimitResponse(result: RateLimitResult, message = "Too many attempts. Please try again later.") {
+  return NextResponse.json(
+    { message },
+    { status: 429, headers: { "Retry-After": String(result.retryAfter ?? 60) } },
+  );
 }

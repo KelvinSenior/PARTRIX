@@ -338,9 +338,12 @@ export default function SettingsForm({ initialSettings }: { initialSettings: Set
       {success ? <p className="rounded-2xl bg-emerald-500/10 px-4 py-3 text-sm text-emerald-200">{success}</p> : null}
 
       <div className="flex flex-wrap items-center gap-3">
-        <button type="submit" disabled={loading} className={appBtnPrimary}>
+        <button type="submit" disabled={loading || !dirty} className={appBtnPrimary}>
           {loading ? "Saving..." : "Save settings"}
         </button>
+        {dirty && !loading ? (
+          <span className="text-sm font-medium text-amber-600 dark:text-amber-300" role="status">Unsaved changes</span>
+        ) : null}
         <button type="button" disabled={loading} onClick={() => window.location.reload()} className={appBtnSecondary}>
           Reload
         </button>

@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { InvalidOperationError } from "@/lib/domainErrors";
 import { requirePermission } from "@/lib/permissions";
 
 export async function listOrganizationMembers() {
@@ -13,7 +14,7 @@ export async function listOrganizationMembers() {
 
 export async function changeMemberRole(id: string, role: "MANAGER" | "STAFF") {
   const user = await requirePermission("members:manage");
-  if (id === user.id) throw new Error("You cannot change your own role.");
+  if (id === user.id) throw new InvalidOperationError("You cannot change your own role.");
 
   return prisma.$transaction(async (tx) => {
     const organization = await tx.organization.findUnique({
@@ -25,7 +26,7 @@ export async function changeMemberRole(id: string, role: "MANAGER" | "STAFF") {
       select: { id: true },
     });
     if (!member) return false;
-    if (organization?.ownerId === id) throw new Error("The workspace owner cannot be demoted.");
+    if (organization?.ownerId === id) throw new InvalidOperationError("The workspace owner cannot be demoted.");
 
     await tx.user.update({ where: { id: member.id, organizationId: user.organizationId! }, data: { role } });
     return true;
@@ -34,7 +35,7 @@ export async function changeMemberRole(id: string, role: "MANAGER" | "STAFF") {
 
 export async function removeOrganizationMember(id: string) {
   const user = await requirePermission("members:manage");
-  if (id === user.id) throw new Error("You cannot remove yourself from the workspace.");
+  if (id === user.id) throw new InvalidOperationError("You cannot remove yourself from the workspace.");
 
   return prisma.$transaction(async (tx) => {
     const organization = await tx.organization.findUnique({
@@ -46,7 +47,7 @@ export async function removeOrganizationMember(id: string) {
       select: { id: true },
     });
     if (!member) return false;
-    if (organization?.ownerId === id) throw new Error("The workspace owner cannot be removed.");
+    if (organization?.ownerId === id) throw new InvalidOperationError("The workspace owner cannot be removed.");
 
     await tx.user.deleteMany({ where: { id: member.id, organizationId: user.organizationId! } });
     return true;

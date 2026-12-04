@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { deliveryPayloadSchema } from "@/lib/deliveryValidation";
 import { createDelivery, listDeliveries } from "@/services/delivery";
 import { getAuthenticatedUser } from "@/lib/apiAuth";
-import { apiError, validationError } from "@/lib/apiErrors";
+import { apiError, apiErrorFromException, validationError } from "@/lib/apiErrors";
 
 export async function GET() {
   const user = await getAuthenticatedUser();
@@ -11,8 +11,8 @@ export async function GET() {
   try {
     const items = await listDeliveries();
     return NextResponse.json({ deliveries: items });
-  } catch (err: any) {
-    return apiError(err.message ?? "Failed to list deliveries.", 500);
+  } catch (err) {
+    return apiErrorFromException(err, "Failed to list deliveries.");
   }
 }
 
@@ -27,7 +27,7 @@ export async function POST(request: Request) {
   try {
     const created = await createDelivery(parsed.data);
     return NextResponse.json({ delivery: created }, { status: 201 });
-  } catch (err: any) {
-    return apiError(err.message ?? "Failed to create delivery.", 400);
+  } catch (err) {
+    return apiErrorFromException(err, "Failed to create delivery.");
   }
 }

@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { InvalidOperationError, NotFoundError } from "@/lib/domainErrors";
 import { runSerializable } from "@/lib/transactions";
 import type { Prisma } from "@/app/generated/prisma";
 import { requirePermission } from "@/lib/permissions";
@@ -51,7 +52,7 @@ async function ensureBookingAvailability(
     where: { id: { in: itemIds }, organizationId },
   });
   if (inventoryItems.length !== itemIds.length) {
-    throw new Error("One or more booking inventory items are invalid.");
+    throw new InvalidOperationError("One or more booking inventory items are invalid.");
   }
 
   const availability = await getInventoryAvailability(
@@ -70,7 +71,7 @@ async function ensureBookingAvailability(
     const quantity = Math.max(0, item.quantity - item.returnedQuantity);
     const available = availability.get(item.inventoryItemId)?.availableQuantity ?? 0;
     if (!inventoryItem || inventoryItem.status !== "AVAILABLE" || quantity > available) {
-      throw new Error(`Insufficient availability for ${inventoryItem?.name ?? "one or more items"} on the delivery schedule.`);
+      throw new InvalidOperationError(`Insufficient availability for ${inventoryItem?.name ?? "one or more items"} on the delivery schedule.`);
     }
   }
 }
@@ -100,14 +101,14 @@ export async function createDelivery(payload: DeliveryPayload): Promise<Delivery
       }),
     ]);
     if (!booking || !customer || booking.customerId !== payload.customerId) {
-      throw new Error("Booking or customer not found.");
+      throw new NotFoundError("Booking or customer not found.");
     }
-    if (booking.delivery) throw new Error("A delivery is already scheduled for this booking.");
+    if (booking.delivery) throw new InvalidOperationError("A delivery is already scheduled for this booking.");
     if (["CANCELLED", "COMPLETED", "NO_SHOW"].includes(booking.status)) {
-      throw new Error("A delivery cannot be scheduled for a closed booking.");
+      throw new InvalidOperationError("A delivery cannot be scheduled for a closed booking.");
     }
     if (dateStart(scheduledAt) > dateStart(booking.eventDate)) {
-      throw new Error("Delivery must be scheduled on or before the event date.");
+      throw new InvalidOperationError("Delivery must be scheduled on or before the event date.");
     }
 
     await ensureBookingAvailability(
@@ -190,7 +191,7 @@ export async function updateDelivery(
         },
       },
     });
-    if (!existing) throw new Error("Delivery not found.");
+    if (!existing) throw new NotFoundError("Delivery not found.");
 
     const nextStatus = patch.status ?? existing.status;
     const transitions: Record<DeliveryStatus, DeliveryStatus[]> = {
@@ -201,7 +202,7 @@ export async function updateDelivery(
       CANCELLED: [],
     };
     if (patch.status && patch.status !== existing.status && !transitions[existing.status].includes(patch.status)) {
-      throw new Error(`Delivery cannot move from ${existing.status} to ${patch.status}.`);
+      throw new InvalidOperationError(`Delivery cannot move from ${existing.status} to ${patch.status}.`);
     }
 
     const booking = existing.booking;
@@ -213,20 +214,20 @@ export async function updateDelivery(
       physicallyOut &&
       outstandingItems.length > 0
     ) {
-      throw new Error("Record the actual return before cancelling a delivery with items physically out.");
+      throw new InvalidOperationError("Record the actual return before cancelling a delivery with items physically out.");
     }
     if (nextStatus === "COMPLETED" && outstandingItems.length > 0) {
-      throw new Error("Record returned quantities from the booking before completing this delivery.");
+      throw new InvalidOperationError("Record returned quantities from the booking before completing this delivery.");
     }
 
     const scheduledAt = patch.scheduledAt ? new Date(patch.scheduledAt) : existing.scheduledAt;
     const scheduleChanged = scheduledAt.getTime() !== existing.scheduledAt.getTime();
     if (scheduleChanged && existing.status !== "SCHEDULED") {
-      throw new Error("A delivery schedule cannot be changed after dispatch.");
+      throw new InvalidOperationError("A delivery schedule cannot be changed after dispatch.");
     }
     if (scheduleChanged) {
       if (dateStart(scheduledAt) > dateStart(booking.eventDate)) {
-        throw new Error("Delivery must be scheduled on or before the event date.");
+        throw new InvalidOperationError("Delivery must be scheduled on or before the event date.");
       }
       await ensureBookingAvailability(
         tx,
@@ -260,7 +261,7 @@ export async function updateDelivery(
       !physicallyOut
     ) {
       if (!["CONFIRMED", "IN_PROGRESS"].includes(booking.status)) {
-        throw new Error("Confirm the booking before dispatching its items.");
+        throw new InvalidOperationError("Confirm the booking before dispatching its items.");
       }
       await ensureBookingAvailability(
         tx,

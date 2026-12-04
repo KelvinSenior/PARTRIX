@@ -5,6 +5,8 @@ export interface JwtTokenPayload {
   email: string;
   role: UserRole;
   organizationId?: string | null;
+  /** Session version; tokens with an older version are rejected. */
+  tv?: number;
 }
 
 export interface JwtPayload extends JwtTokenPayload {

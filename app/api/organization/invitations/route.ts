@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getAuthenticatedUser } from "@/lib/apiAuth";
-import { apiError, validationError } from "@/lib/apiErrors";
+import { apiError, apiErrorFromException, validationError } from "@/lib/apiErrors";
 import { createInvitation, listInvitations } from "@/services/invitation";
 
 const invitationSchema = z.object({
@@ -17,7 +17,7 @@ export async function GET() {
     const invitations = await listInvitations();
     return NextResponse.json({ invitations });
   } catch (error) {
-    return apiError(error instanceof Error ? error.message : "Unable to list invitations.", 403);
+    return apiErrorFromException(error, "Unable to list invitations.");
   }
 }
 
@@ -34,6 +34,6 @@ export async function POST(request: Request) {
     const inviteUrl = `/signup?${new URLSearchParams({ invite: invitation.token }).toString()}`;
     return NextResponse.json({ invitation: { ...invitation, token: undefined, inviteUrl } }, { status: 201 });
   } catch (error) {
-    return apiError(error instanceof Error ? error.message : "Unable to create invitation.", 403);
+    return apiErrorFromException(error, "Unable to create invitation.");
   }
 }

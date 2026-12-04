@@ -6,9 +6,13 @@ import { logActivity } from "@/services/audit";
 import { requirePermission } from "@/lib/permissions";
 import { formatAmount, formatDate } from "@/lib/branding";
 import { createNotification } from "@/services/notification";
+import { sendEmail } from "@/lib/email";
+import { escapeHtml, escapeHtmlMultiline } from "@/lib/html";
+import { InvalidOperationError, NotFoundError } from "@/lib/domainErrors";
 import type { BookingDTO } from "@/types/booking";
 import type { PaymentDTO } from "@/types/finance";
 import type { SettingsDTO } from "@/types/settings";
+import { buildPdf, drawImage, hexToRgb, line, margin, pageHeight, pageWidth, rect, text, wrap, type PdfImage } from "@/lib/pdf";
 
 export type InvoiceData = {
   booking: BookingDTO;
@@ -18,50 +22,21 @@ export type InvoiceData = {
   issuedAt: Date;
 };
 
-const pageWidth = 595;
-const pageHeight = 842;
-const margin = 42;
 const maxLogoBytes = 5 * 1024 * 1024;
 const maxLogoPixels = 25_000_000;
-
-type InvoiceLogo = {
-  data: Buffer;
-  width: number;
-  height: number;
-};
 
 function money(value: number, settings: SettingsDTO) {
   return formatAmount(value, settings);
 }
 
-function safeText(value: unknown) {
-  return String(value ?? "")
-    .replace(/[^\x20-\x7E]/g, " ")
-    .replace(/\s+/g, " ")
-    .trim();
-}
-
-function escapePdfText(value: unknown) {
-  return safeText(value).replace(/\\/g, "\\\\").replace(/\(/g, "\\(").replace(/\)/g, "\\)");
-}
-
-function hexToRgb(hex: string) {
-  const normalized = /^#[0-9a-f]{6}$/i.test(hex) ? hex.slice(1) : "22D3EE";
-  return {
-    r: parseInt(normalized.slice(0, 2), 16) / 255,
-    g: parseInt(normalized.slice(2, 4), 16) / 255,
-    b: parseInt(normalized.slice(4, 6), 16) / 255,
-  };
-}
-
-async function prepareInvoiceLogo(settings: SettingsDTO): Promise<InvoiceLogo | null> {
+async function preparePdfImage(settings: SettingsDTO): Promise<PdfImage | null> {
   const source = settings.business.logoData || settings.business.logoUrl || "";
   const match = /^data:image\/(?:png|jpe?g|svg\+xml);base64,([A-Za-z0-9+/=\r\n]+)$/i.exec(source);
   if (!match) return null;
 
   const input = Buffer.from(match[1], "base64");
   if (input.length === 0 || input.length > maxLogoBytes) {
-    throw new Error("The business logo is empty or exceeds the supported size.");
+    throw new InvalidOperationError("The business logo is empty or exceeds the supported size.");
   }
 
   try {
@@ -78,55 +53,8 @@ async function prepareInvoiceLogo(settings: SettingsDTO): Promise<InvoiceLogo | 
       height: image.info.height,
     };
   } catch (error) {
-    throw new Error("The business logo could not be processed for the invoice.", { cause: error });
+    throw new InvalidOperationError("The business logo could not be processed for the invoice.", { cause: error });
   }
-}
-
-function drawImage(
-  name: string,
-  image: Pick<InvoiceLogo, "width" | "height">,
-  x: number,
-  y: number,
-  maxWidth: number,
-  maxHeight: number,
-) {
-  const scale = Math.min(maxWidth / image.width, maxHeight / image.height);
-  const width = image.width * scale;
-  const height = image.height * scale;
-  const imageX = x + (maxWidth - width) / 2;
-  const imageY = y + (maxHeight - height) / 2;
-  return `q ${width} 0 0 ${height} ${imageX} ${imageY} cm /${name} Do Q\n`;
-}
-
-function text(x: number, y: number, value: unknown, size = 10, font = "F1", color = "0 0 0") {
-  return `BT /${font} ${size} Tf ${color} rg ${x} ${y} Td (${escapePdfText(value)}) Tj ET\n`;
-}
-
-function rect(x: number, y: number, width: number, height: number, color: string) {
-  return `${color} rg ${x} ${y} ${width} ${height} re f\n`;
-}
-
-function line(x1: number, y1: number, x2: number, y2: number, color = "0.82 0.86 0.91", width = 0.7) {
-  return `${color} RG ${width} w ${x1} ${y1} m ${x2} ${y2} l S\n`;
-}
-
-function wrap(value: unknown, maxChars: number) {
-  const words = safeText(value).split(" ");
-  const lines: string[] = [];
-  let current = "";
-
-  for (const word of words) {
-    const next = current ? `${current} ${word}` : word;
-    if (next.length > maxChars && current) {
-      lines.push(current);
-      current = word;
-    } else {
-      current = next;
-    }
-  }
-
-  if (current) lines.push(current);
-  return lines.length ? lines : [""];
 }
 
 function buildInvoiceNumber(settings: SettingsDTO, booking: BookingDTO) {
@@ -144,7 +72,7 @@ function addFooter(content: string, settings: SettingsDTO, invoiceNumber: string
   );
 }
 
-function buildInvoicePages(data: InvoiceData, logo: InvoiceLogo | null) {
+function buildInvoicePages(data: InvoiceData, logo: PdfImage | null) {
   const { booking, payments, settings, invoiceNumber, issuedAt } = data;
   const brand = hexToRgb(settings.appearance.brandColor);
   const brandColor = `${brand.r.toFixed(3)} ${brand.g.toFixed(3)} ${brand.b.toFixed(3)}`;
@@ -291,57 +219,12 @@ function buildInvoicePages(data: InvoiceData, logo: InvoiceLogo | null) {
   return pages;
 }
 
-function buildPdf(pages: string[], logo: InvoiceLogo | null) {
-  const objects: string[] = [
-    "<< /Type /Catalog /Pages 2 0 R >>",
-    "",
-    "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
-    "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>",
-  ];
-  const logoObjectId = logo ? objects.length + 1 : null;
-  if (logo) {
-    objects.push(
-      `<< /Type /XObject /Subtype /Image /Width ${logo.width} /Height ${logo.height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${logo.data.length} >>\nstream\n${logo.data.toString("latin1")}\nendstream`,
-    );
-  }
-  const pageObjectIds: number[] = [];
-
-  pages.forEach((content) => {
-    const contentId = objects.length + 2;
-    const pageId = objects.length + 1;
-    pageObjectIds.push(pageId);
-    const imageResource = logoObjectId ? ` /XObject << /Logo ${logoObjectId} 0 R >>` : "";
-    objects.push(
-      `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${pageWidth} ${pageHeight}] /Resources << /Font << /F1 3 0 R /F2 4 0 R >>${imageResource} >> /Contents ${contentId} 0 R >>`,
-    );
-    objects.push(`<< /Length ${Buffer.byteLength(content, "latin1")} >>\nstream\n${content}endstream`);
-  });
-
-  objects[1] = `<< /Type /Pages /Kids [${pageObjectIds.map((id) => `${id} 0 R`).join(" ")}] /Count ${pageObjectIds.length} >>`;
-
-  let pdf = "%PDF-1.4\n";
-  const offsets = [0];
-  objects.forEach((object, index) => {
-    offsets.push(Buffer.byteLength(pdf, "latin1"));
-    pdf += `${index + 1} 0 obj\n${object}\nendobj\n`;
-  });
-
-  const xrefOffset = Buffer.byteLength(pdf, "latin1");
-  pdf += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n`;
-  offsets.slice(1).forEach((offset) => {
-    pdf += `${String(offset).padStart(10, "0")} 00000 n \n`;
-  });
-  pdf += `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xrefOffset}\n%%EOF`;
-
-  return Buffer.from(pdf, "latin1");
-}
-
 export async function getInvoiceData(bookingId: string): Promise<InvoiceData | null> {
   await requirePermission("finance:read");
   const [booking, settings, payments] = await Promise.all([
     getBooking(bookingId),
     getOrganizationSettings(),
-    listPayments(),
+    listPayments(undefined, undefined, { bookingId }),
   ]);
 
   if (!booking) return null;
@@ -349,14 +232,14 @@ export async function getInvoiceData(bookingId: string): Promise<InvoiceData | n
   return {
     booking,
     settings,
-    payments: payments.filter((payment) => payment.bookingId === booking.id),
+    payments,
     invoiceNumber: buildInvoiceNumber(settings, booking),
     issuedAt: new Date(),
   };
 }
 
 export async function generateInvoicePdfFromData(data: InvoiceData) {
-  const logo = await prepareInvoiceLogo(data.settings);
+  const logo = await preparePdfImage(data.settings);
   return buildPdf(buildInvoicePages(data, logo), logo);
 }
 
@@ -393,59 +276,37 @@ export async function sendInvoiceEmail(options: {
   message?: string;
   userId?: string | null;
 }) {
-  const resendApiKey = process.env.RESEND_API_KEY;
-  const from = process.env.INVOICE_EMAIL_FROM;
-
-  if (!resendApiKey || !from) {
-    throw new Error("Invoice email is not configured. Add RESEND_API_KEY and INVOICE_EMAIL_FROM to your environment.");
+  const user = await requirePermission("finance:read");
+  const recipient = options.to.trim();
+  if (!recipient) {
+    throw new InvalidOperationError("Enter a recipient email address.");
   }
 
   const invoice = await generateInvoicePdf(options.bookingId, { notify: false });
   if (!invoice) {
-    throw new Error("Booking not found.");
+    throw new NotFoundError("Booking not found.");
   }
 
   const { data, pdf, filename } = invoice;
-  const recipient = options.to.trim();
-  if (!recipient) {
-    throw new Error("Enter a recipient email address.");
-  }
+  const businessName = data.settings.business.name;
+  const intro = options.message?.trim()
+    ? escapeHtmlMultiline(options.message.trim())
+    : `Thank you for booking with ${escapeHtml(businessName)}. Your invoice is attached as a PDF.`;
 
-  const response = await fetch("https://api.resend.com/emails", {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${resendApiKey}`,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({
-      from,
-      to: [recipient],
-      subject: `Invoice ${data.invoiceNumber} for ${data.booking.bookingNumber}`,
-      html: `
-        <div style="font-family:Arial,sans-serif;color:#111827;line-height:1.5">
-          <h2 style="margin:0 0 12px">Invoice ${data.invoiceNumber}</h2>
-          <p>${options.message?.trim() || `Thank you for booking with ${data.settings.business.name}. Your invoice is attached as a PDF.`}</p>
-          <p><strong>Booking:</strong> ${data.booking.bookingNumber}<br/><strong>Balance due:</strong> ${money(data.booking.balanceDue, data.settings)}</p>
-        </div>
-      `,
-      attachments: [
-        {
-          filename,
-          type: "application/pdf",
-          data: pdf.toString("base64"),
-        },
-      ],
-    }),
+  await sendEmail({
+    to: recipient,
+    subject: `Invoice ${data.invoiceNumber} for ${data.booking.bookingNumber}`,
+    html: `
+      <div style="font-family:Arial,sans-serif;color:#111827;line-height:1.5">
+        <h2 style="margin:0 0 12px">Invoice ${escapeHtml(data.invoiceNumber)}</h2>
+        <p>${intro}</p>
+        <p><strong>Booking:</strong> ${escapeHtml(data.booking.bookingNumber)}<br/><strong>Balance due:</strong> ${escapeHtml(money(data.booking.balanceDue, data.settings))}</p>
+        <p style="color:#6b7280;font-size:12px">Sent by ${escapeHtml(businessName)} via Partrix.</p>
+      </div>
+    `,
+    attachments: [{ filename, content: pdf.toString("base64"), contentType: "application/pdf" }],
   });
 
-  if (!response.ok) {
-    const body = await response.json().catch(() => null);
-    const errorMessage =
-      body?.error?.message || body?.message || JSON.stringify(body) || "Invoice email could not be sent.";
-    throw new Error(errorMessage);
-  }
-
-  const user = await requirePermission("finance:read");
   await logActivity({
     organizationId: user.organizationId!,
     userId: options.userId ?? user.id,

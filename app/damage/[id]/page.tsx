@@ -5,7 +5,7 @@ import PageHeader from "@/components/layout/PageHeader";
 import { getDamageReport } from "@/services/damage";
 import { getCurrentUserFromToken } from "@/services/auth";
 import { getAuthCookie } from "@/lib/cookies";
-import { appCard, appCardInner, appBtnSecondary } from "@/lib/appStyles";
+import { appCard, appBtnSecondary } from "@/lib/appStyles";
 import DamageResolveForm from "@/components/damage/DamageResolveForm";
 import { ArrowLeft, AlertTriangle, CheckCircle2, Calendar, Clipboard, Hammer } from "lucide-react";
 

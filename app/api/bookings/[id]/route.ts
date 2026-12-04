@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getAuthenticatedUser } from "@/lib/apiAuth";
-import { apiError, validationError } from "@/lib/apiErrors";
+import { apiError, apiErrorFromException, validationError } from "@/lib/apiErrors";
 import { bookingMoneySchema } from "@/lib/bookingValidation";
 import { getBooking, returnBookingItems, cancelBooking, updateBookingStatus, updateBookingItems } from "@/services/booking";
 
@@ -126,10 +126,6 @@ export async function PATCH(request: Request, context: RouteContext) {
 
     return apiError("Unsupported booking update action.", 400);
   } catch (error) {
-    if (typeof error === "object" && error !== null && "message" in error) {
-      return apiError((error as Error).message, 400);
-    }
-
-    return apiError("Booking update failed.", 500);
+    return apiErrorFromException(error, "Booking update failed.");
   }
 }

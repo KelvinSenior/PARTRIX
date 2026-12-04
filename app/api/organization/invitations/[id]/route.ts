@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getAuthenticatedUser } from "@/lib/apiAuth";
-import { apiError } from "@/lib/apiErrors";
+import { apiError, apiErrorFromException } from "@/lib/apiErrors";
 import { revokeInvitation } from "@/services/invitation";
 
 type RouteContext = { params: Promise<{ id: string }> };
@@ -19,6 +19,6 @@ export async function DELETE(_request: Request, context: RouteContext) {
     if (!revoked) return apiError("Invitation not found.", 404);
     return NextResponse.json({ success: true });
   } catch (error) {
-    return apiError(error instanceof Error ? error.message : "Unable to revoke invitation.", 403);
+    return apiErrorFromException(error, "Unable to revoke invitation.");
   }
 }

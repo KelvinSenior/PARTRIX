@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { Upload, X, Image as ImageIcon, Loader2 } from "lucide-react";
-import { currencyOptions, dateFormatOptions, defaultCurrencyConfig, defaultDateFormat, timeZoneOptions } from "@/lib/branding";
+import { currencyOptions, dateFormatOptions, defaultCurrencyConfig, timeZoneOptions } from "@/lib/branding";
 import type { SettingsDTO } from "@/types/settings";
 
 const inputClass = "w-full rounded-2xl border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900 outline-none transition focus:border-cyan-500 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100";

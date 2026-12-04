@@ -1,3 +1,4 @@
+import { ForbiddenError } from "@/lib/domainErrors";
 import { getAuthCookie } from "@/lib/cookies";
 import { getCurrentUserFromToken } from "@/services/auth";
 
@@ -17,7 +18,7 @@ export async function requireOrganizationContext() {
   const user = await getCurrentTenantUser();
 
   if (!user || !user.organizationId) {
-    throw new Error("You must belong to an organization to access this workspace.");
+    throw new ForbiddenError("You must belong to an organization to access this workspace.");
   }
 
   return user;

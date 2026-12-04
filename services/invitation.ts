@@ -1,4 +1,5 @@
 import { createHash, randomBytes } from "node:crypto";
+import { InvalidOperationError } from "@/lib/domainErrors";
 import { prisma } from "@/lib/prisma";
 import { requirePermission } from "@/lib/permissions";
 
@@ -9,7 +10,7 @@ export async function createInvitation(email: string, role: "MANAGER" | "STAFF")
 
   const normalizedEmail = email.trim().toLowerCase();
   if (await prisma.user.findUnique({ where: { email: normalizedEmail }, select: { id: true } })) {
-    throw new Error("An account already exists for this email address.");
+    throw new InvalidOperationError("An account already exists for this email address.");
   }
 
   const token = randomBytes(32).toString("hex");

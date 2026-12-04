@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getAuthenticatedUser } from "@/lib/apiAuth";
-import { apiError } from "@/lib/apiErrors";
+import { apiError, apiErrorFromException } from "@/lib/apiErrors";
 import { changeMemberRole, removeOrganizationMember } from "@/services/membership";
 
 type RouteContext = { params: Promise<{ id: string }> };
@@ -22,8 +22,7 @@ export async function PATCH(request: Request, context: RouteContext) {
     if (!updated) return apiError("Member not found.", 404);
     return NextResponse.json({ success: true });
   } catch (error) {
-    const message = error instanceof Error ? error.message : "Unable to change member role.";
-    return apiError(message, message.startsWith("You do not have permission") ? 403 : 400);
+    return apiErrorFromException(error, "Unable to change member role.");
   }
 }
 
@@ -39,7 +38,6 @@ export async function DELETE(_request: Request, context: RouteContext) {
     if (!removed) return apiError("Member not found.", 404);
     return NextResponse.json({ success: true });
   } catch (error) {
-    const message = error instanceof Error ? error.message : "Unable to remove member.";
-    return apiError(message, message.startsWith("You do not have permission") ? 403 : 400);
+    return apiErrorFromException(error, "Unable to remove member.");
   }
 }

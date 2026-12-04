@@ -4,6 +4,7 @@ import { apiError } from "@/lib/apiErrors";
 import { hasPermission } from "@/lib/rolePolicy";
 import { parseFinanceDateRange } from "@/lib/financeValidation";
 import { listExpenses } from "@/services/finance";
+import { csvHeaders, toCsv } from "@/lib/csv";
 
 export async function GET(request: Request) {
   const user = await getAuthenticatedUser();
@@ -16,11 +17,9 @@ export async function GET(request: Request) {
 
   const expenses = await listExpenses(range.start, range.end);
 
-  const rows = ["id,bookingId,category,amount,vendor,incurredAt,notes,createdAt"];
-  for (const e of expenses) {
-    rows.push([e.id, e.bookingId ?? "", e.category, e.amount.toFixed(2), e.vendor ?? "", e.incurredAt, (e.notes ?? "").replace(/\n/g, " "), e.createdAt].map((v) => `"${String(v).replace(/"/g, '""')}"`).join(",") );
-  }
-
-  const csv = rows.join("\n");
-  return new NextResponse(csv, { status: 200, headers: { "Content-Type": "text/csv", "Content-Disposition": "attachment; filename=expenses.csv" } });
+  const csv = toCsv(
+    ["id", "bookingId", "category", "amount", "vendor", "incurredAt", "notes", "createdAt"],
+    expenses.map((e) => [e.id, e.bookingId ?? "", e.category, e.amount.toFixed(2), e.vendor ?? "", e.incurredAt, e.notes ?? "", e.createdAt]),
+  );
+  return new NextResponse(csv, { status: 200, headers: csvHeaders("expenses.csv") });
 }

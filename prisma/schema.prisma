@@ -41,6 +41,8 @@ model User {
   name           String?
   role           UserRole       @default(STAFF)
   status         UserStatus     @default(ACTIVE)
+  /// Incremented to invalidate every existing session (password change/reset).
+  tokenVersion   Int            @default(0)
   organization   Organization?  @relation(fields: [organizationId], references: [id], onDelete: SetNull)
   organizationId String?        @db.Uuid
   bookings       Booking[]      @relation("UserCreatedBookings")
@@ -324,6 +326,15 @@ model OrganizationInvitation {
 
   @@index([organizationId, email, expiresAt])
   @@index([organizationId, revokedAt, acceptedAt])
+}
+
+/// Fixed-window counters for rate limiting across serverless instances.
+model RateLimitBucket {
+  key     String   @id
+  count   Int      @default(0)
+  resetAt DateTime
+
+  @@index([resetAt])
 }
 
 enum UserRole {

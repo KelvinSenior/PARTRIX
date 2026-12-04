@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getAuthenticatedUser } from "@/lib/apiAuth";
-import { apiError } from "@/lib/apiErrors";
+import { apiError, apiErrorFromException } from "@/lib/apiErrors";
 import { listOrganizationMembers } from "@/services/membership";
 
 export async function GET() {
@@ -10,7 +10,7 @@ export async function GET() {
   try {
     const members = await listOrganizationMembers();
     return NextResponse.json({ members });
-  } catch {
-    return apiError("You do not have permission to view workspace members.", 403);
+  } catch (error) {
+    return apiErrorFromException(error, "Unable to load workspace members.");
   }
 }

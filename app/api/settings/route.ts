@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getAuthenticatedUser } from "@/lib/apiAuth";
-import { apiError, prismaErrorCode, validationError } from "@/lib/apiErrors";
+import { apiError, apiErrorFromException, validationError } from "@/lib/apiErrors";
 import { getOrganizationSettings, updateOrganizationSettings } from "@/services/settings";
 import { settingsSchema } from "@/lib/settingsValidation";
 import { hasPermission } from "@/lib/rolePolicy";
@@ -29,10 +29,6 @@ export async function PATCH(request: Request) {
     const settings = await updateOrganizationSettings(parsed.data);
     return NextResponse.json({ settings });
   } catch (error) {
-    if (prismaErrorCode(error) === "P2002") {
-      return apiError("That workspace slug is already in use.", 409);
-    }
-
-    return apiError((error as Error).message || "Could not save settings.", 500);
+    return apiErrorFromException(error, "Could not save settings.", 500, { conflict: "That workspace slug is already in use." });
   }
 }

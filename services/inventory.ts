@@ -1,4 +1,5 @@
 import type { InventoryItem, Prisma } from "@/app/generated/prisma";
+import { InvalidOperationError } from "@/lib/domainErrors";
 import { prisma } from "@/lib/prisma";
 import { requirePermission } from "@/lib/permissions";
 import { createNotification } from "@/services/notification";
@@ -350,7 +351,7 @@ export async function updateInventoryItem(
   const user = await requirePermission("inventory:write");
   const existing = await prisma.inventoryItem.findFirst({ where: { id, organizationId: user.organizationId! } });
   if (!existing) {
-    throw new Error("Inventory item not found in this workspace.");
+    throw new InvalidOperationError("Inventory item not found in this workspace.");
   }
 
   const settings = await getOrganizationSettings();

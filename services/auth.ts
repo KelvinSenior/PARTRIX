@@ -1,4 +1,5 @@
 import bcrypt from "bcryptjs";
+import { InvalidOperationError } from "@/lib/domainErrors";
 import { createHash, randomUUID } from "node:crypto";
 import { prisma } from "@/lib/prisma";
 import { verifyToken } from "@/lib/jwt";
@@ -69,7 +70,7 @@ export async function registerUser(options: {
   });
 
   if (existingUser) {
-    throw new Error("A user with this email already exists.");
+    throw new InvalidOperationError("A user with this email already exists.");
   }
 
   // Hash password with strong parameters
@@ -88,7 +89,7 @@ export async function registerUser(options: {
         invitation.acceptedAt || invitation.revokedAt || invitation.expiresAt <= now ||
         invitation.role === "ADMIN"
       ) {
-        throw new Error("This invitation is invalid or expired.");
+        throw new InvalidOperationError("This invitation is invalid or expired.");
       }
 
       const consumed = await tx.organizationInvitation.updateMany({
@@ -101,14 +102,14 @@ export async function registerUser(options: {
         data: { acceptedAt: now },
       });
       if (consumed.count !== 1) {
-        throw new Error("This invitation is invalid or expired.");
+        throw new InvalidOperationError("This invitation is invalid or expired.");
       }
 
       organizationId = invitation.organizationId;
       role = invitation.role;
     } else {
       if (!options.organizationName?.trim()) {
-        throw new Error("Business name is required.");
+        throw new InvalidOperationError("Business name is required.");
       }
       const organizationName = options.organizationName.trim();
       const slugBase = organizationName.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "");
@@ -154,18 +155,18 @@ export async function authenticateUser(email: string, password: string) {
 
   if (!user) {
     // Always throw same error to prevent email enumeration
-    throw new Error("Invalid credentials.");
+    throw new InvalidOperationError("Invalid credentials.");
   }
 
   // Check if user account is active
   if (user.status !== "ACTIVE") {
-    throw new Error("Invalid credentials.");
+    throw new InvalidOperationError("Invalid credentials.");
   }
 
   // Verify password with timing attack resistance
   const isValid = await verifyPassword(password, user.password);
   if (!isValid) {
-    throw new Error("Invalid credentials.");
+    throw new InvalidOperationError("Invalid credentials.");
   }
 
   return user;
@@ -191,6 +192,11 @@ export async function getCurrentUserFromToken(token: string) {
 
   // Check if user is still active
   if (user.status !== "ACTIVE") {
+    return null;
+  }
+
+  // Reject sessions issued before the last password change/reset.
+  if ((payload.tv ?? 0) !== user.tokenVersion) {
     return null;
   }
 

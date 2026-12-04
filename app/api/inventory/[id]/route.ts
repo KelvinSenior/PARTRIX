@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getAuthenticatedUser } from "@/lib/apiAuth";
-import { apiError, prismaErrorCode, validationError } from "@/lib/apiErrors";
+import { apiError, apiErrorFromException, validationError } from "@/lib/apiErrors";
 import { inventoryItemPayloadSchema } from "@/lib/inventoryValidation";
 import {
   deleteInventoryItem,
@@ -58,15 +58,10 @@ export async function PATCH(request: Request, context: RouteContext) {
     const item = await updateInventoryItem(validId.data, payload.data);
     return NextResponse.json({ item });
   } catch (error) {
-    const code = prismaErrorCode(error);
-    if (code === "P2025") {
-      return apiError("Inventory item was not found.", 404);
-    }
-    if (code === "P2002") {
-      return apiError("An inventory item with this SKU already exists.", 409);
-    }
-
-    return apiError("Inventory item could not be updated.", 500);
+    return apiErrorFromException(error, "Inventory item could not be updated.", 500, {
+      notFound: "Inventory item was not found.",
+      conflict: "An inventory item with this SKU already exists.",
+    });
   }
 }
 
@@ -86,18 +81,10 @@ export async function DELETE(_request: Request, context: RouteContext) {
     await deleteInventoryItem(validId.data);
     return NextResponse.json({ success: true });
   } catch (error) {
-    const code = prismaErrorCode(error);
-    if (code === "P2025") {
-      return apiError("Inventory item was not found.", 404);
-    }
-    if (code === "P2003") {
-      return apiError(
-        "This item is linked to existing records and cannot be deleted.",
-        409,
-      );
-    }
-
-    return apiError("Inventory item could not be deleted.", 500);
+    return apiErrorFromException(error, "Inventory item could not be deleted.", 500, {
+      notFound: "Inventory item was not found.",
+      linked: "This item has booking or damage history and cannot be deleted. Mark it as Retired instead.",
+    });
   }
 }
 

@@ -1,5 +1,5 @@
 import type { BookingPayload, BookingDTO, BookingListResponse, BookingReturnPayload, BookingStatus } from "@/types/booking";
-import type { Prisma } from "@/app/generated/prisma";
+import { InvalidOperationError, NotFoundError } from "@/lib/domainErrors";
 import { prisma } from "@/lib/prisma";
 import { runSerializable } from "@/lib/transactions";
 import { requirePermission } from "@/lib/permissions";
@@ -38,7 +38,7 @@ function decimalToNumber(value: unknown): number {
 function toCents(value: number | string | { toString: () => string }): number {
   const normalized = typeof value === "object" ? value.toString() : String(value);
   const match = normalized.match(/^(-?)(\d+)(?:\.(\d{1,2}))?$/);
-  if (!match) throw new Error("Monetary values must have at most two decimal places.");
+  if (!match) throw new InvalidOperationError("Monetary values must have at most two decimal places.");
   const fraction = Number((match[3] ?? "").padEnd(2, "0"));
   const cents = Number(match[2]) * 100 + fraction;
   return match[1] ? -cents : cents;
@@ -182,13 +182,13 @@ export async function createBooking(payload: BookingPayload): Promise<BookingDTO
   const organizationId = user.organizationId!;
 
   if (payload.status === "CONFIRMED" && !payload.initialPayment) {
-    throw new Error("Record a payment during booking to confirm it.");
+    throw new InvalidOperationError("Record a payment during booking to confirm it.");
   }
   if (payload.initialPayment && !settings.payment.acceptedMethods.includes(payload.initialPayment.method)) {
-    throw new Error("This payment method is not enabled in workspace settings.");
+    throw new InvalidOperationError("This payment method is not enabled in workspace settings.");
   }
   if (payload.initialPayment && settings.payment.requireTransactionReference && !payload.initialPayment.transactionReference?.trim()) {
-    throw new Error("Transaction reference is required by workspace settings.");
+    throw new InvalidOperationError("Transaction reference is required by workspace settings.");
   }
 
   const createdBooking = await runSerializable(async (tx) => {
@@ -203,7 +203,7 @@ export async function createBooking(payload: BookingPayload): Promise<BookingDTO
     });
 
     if (inventoryItems.length !== payload.items.length) {
-      throw new Error("One or more inventory items are invalid.");
+      throw new InvalidOperationError("One or more inventory items are invalid.");
     }
 
     const availability = await getInventoryAvailability(
@@ -216,17 +216,17 @@ export async function createBooking(payload: BookingPayload): Promise<BookingDTO
     const itemsData = payload.items.map((item) => {
       const inventoryItem = inventoryItems.find((record) => record.id === item.inventoryItemId);
       if (!inventoryItem) {
-        throw new Error("Selected inventory item no longer exists.");
+        throw new InvalidOperationError("Selected inventory item no longer exists.");
       }
 
       if (inventoryItem.status !== "AVAILABLE") {
-        throw new Error(`"${inventoryItem.name}" is not available for booking.`);
+        throw new InvalidOperationError(`"${inventoryItem.name}" is not available for booking.`);
       }
 
       const availableForPeriod = availability.get(inventoryItem.id)?.availableQuantity ?? 0;
 
       if (item.quantity > availableForPeriod) {
-        throw new Error(
+        throw new InvalidOperationError(
           `Insufficient availability for ${inventoryItem.name}. Only ${availableForPeriod} unit(s) are available for these dates.`,
         );
       }
@@ -361,7 +361,7 @@ export async function createBooking(payload: BookingPayload): Promise<BookingDTO
   });
 
   if (!createdBooking?.booking) {
-    throw new Error("Booking creation failed.");
+    throw new InvalidOperationError("Booking creation failed.");
   }
 
   await logActivity({
@@ -471,16 +471,16 @@ export async function returnBookingItems(
     });
 
     if (!booking) {
-      throw new Error("Booking not found.");
+      throw new NotFoundError("Booking not found.");
     }
 
     if (booking.status === "CANCELLED" || booking.status === "COMPLETED") {
-      throw new Error("This booking cannot be returned.");
+      throw new InvalidOperationError("This booking cannot be returned.");
     }
 
     const returnItemIds = payload.returnItems.map((item) => item.bookingItemId);
     if (new Set(returnItemIds).size !== returnItemIds.length) {
-      throw new Error("A booking item can only appear once in a return.");
+      throw new InvalidOperationError("A booking item can only appear once in a return.");
     }
 
     const bookingItemMap = new Map((booking.bookingItems as any[]).map((item: any) => [item.id, item]));
@@ -488,17 +488,17 @@ export async function returnBookingItems(
     const updates = payload.returnItems.map((returnItem) => {
       const bookingItem = bookingItemMap.get(returnItem.bookingItemId);
       if (!bookingItem) {
-        throw new Error("One or more booking items are invalid.");
+        throw new InvalidOperationError("One or more booking items are invalid.");
       }
 
       const remainingQuantity = bookingItem.quantity - bookingItem.returnedQuantity;
       if (returnItem.quantity > remainingQuantity) {
-        throw new Error(
+        throw new InvalidOperationError(
           `Cannot return more than ${remainingQuantity} unit(s) for this booking item.`,
         );
       }
       if ((returnItem.damagedQuantity ?? 0) > returnItem.quantity) {
-        throw new Error("Damaged quantity cannot exceed the return quantity.");
+        throw new InvalidOperationError("Damaged quantity cannot exceed the return quantity.");
       }
 
       return {
@@ -520,7 +520,7 @@ export async function returnBookingItems(
       });
 
       if (!returnsEverything) {
-        throw new Error("Partial returns are disabled in workspace settings. Return all outstanding items together.");
+        throw new InvalidOperationError("Partial returns are disabled in workspace settings. Return all outstanding items together.");
       }
     }
 
@@ -656,18 +656,18 @@ export async function updateBookingItems(
     });
 
     if (!booking) {
-      throw new Error("Booking not found.");
+      throw new NotFoundError("Booking not found.");
     }
 
     if (booking.status !== "PENDING") {
-      throw new Error("This booking can no longer be edited.");
+      throw new InvalidOperationError("This booking can no longer be edited.");
     }
 
     const bookingItemMap = new Map((booking.bookingItems as any[]).map((item: any) => [item.id, item]));
     const submittedItemIds = changes.items.map((item) => item.inventoryItemId);
     const submittedBookingItemIds = changes.items.flatMap((item) => item.bookingItemId ? [item.bookingItemId] : []);
     if (new Set(submittedItemIds).size !== submittedItemIds.length || new Set(submittedBookingItemIds).size !== submittedBookingItemIds.length) {
-      throw new Error("A booking item can only appear once.");
+      throw new InvalidOperationError("A booking item can only appear once.");
     }
 
     const updatedEventDate = changes.eventDate ? new Date(changes.eventDate) : booking.eventDate;
@@ -675,13 +675,13 @@ export async function updateBookingItems(
       ? booking.returnDate
       : changes.returnDate ? new Date(changes.returnDate) : null;
     if (updatedReturnDate && updatedReturnDate < updatedEventDate) {
-      throw new Error("Return date must be on or after the event date.");
+      throw new InvalidOperationError("Return date must be on or after the event date.");
     }
     const scheduledDelivery = booking.delivery && booking.delivery.status !== "CANCELLED"
       ? booking.delivery.scheduledAt
       : booking.deliveryDate;
     if (scheduledDelivery && startOfUtcDay(scheduledDelivery) > startOfUtcDay(updatedEventDate)) {
-      throw new Error("The scheduled delivery is after the new event date. Reschedule the delivery first.");
+      throw new InvalidOperationError("The scheduled delivery is after the new event date. Reschedule the delivery first.");
     }
     const rentalDays = getRentalDays(updatedEventDate, updatedReturnDate);
 
@@ -693,7 +693,7 @@ export async function updateBookingItems(
       where: { id: { in: inventoryIds }, organizationId },
     });
     if (inventoryItems.length !== inventoryIds.length) {
-      throw new Error("One or more inventory items are invalid.");
+      throw new InvalidOperationError("One or more inventory items are invalid.");
     }
     const inventoryById = new Map(inventoryItems.map((item: any) => [item.id, item]));
     const availability = await getInventoryAvailability(
@@ -713,19 +713,19 @@ export async function updateBookingItems(
 
     const itemChanges = changes.items.map((change) => {
       const existing = change.bookingItemId ? bookingItemMap.get(change.bookingItemId) : null;
-      if (change.bookingItemId && !existing) throw new Error("One or more booking items are invalid.");
-      if (existing && existing.returnedQuantity > 0) throw new Error("Returned booking items cannot be edited.");
+      if (change.bookingItemId && !existing) throw new InvalidOperationError("One or more booking items are invalid.");
+      if (existing && existing.returnedQuantity > 0) throw new InvalidOperationError("Returned booking items cannot be edited.");
 
       const inventoryItem = inventoryById.get(change.inventoryItemId) as any;
-      if (!inventoryItem) throw new Error("Inventory item not found.");
+      if (!inventoryItem) throw new NotFoundError("Inventory item not found.");
       const addedQuantity = change.quantity - (existing?.inventoryItemId === change.inventoryItemId ? existing.quantity : 0);
       if (addedQuantity > 0 && inventoryItem.status !== "AVAILABLE") {
-        throw new Error(`"${inventoryItem.name}" is not available for booking.`);
+        throw new InvalidOperationError(`"${inventoryItem.name}" is not available for booking.`);
       }
 
       const availableForPeriod = availability.get(change.inventoryItemId)?.availableQuantity ?? 0;
       if (change.quantity > availableForPeriod) {
-        throw new Error(`Insufficient availability for ${inventoryItem.name}. Only ${availableForPeriod} unit(s) are available for these dates.`);
+        throw new InvalidOperationError(`Insufficient availability for ${inventoryItem.name}. Only ${availableForPeriod} unit(s) are available for these dates.`);
       }
 
       const unitPrice = existing?.inventoryItemId === change.inventoryItemId
@@ -735,7 +735,7 @@ export async function updateBookingItems(
       const discount = change.discount ?? (existing ? Number(existing.discount.toString()) : 0);
       const discountCents = Math.round(discount * 100);
       const subtotalCents = unitPriceCents * change.quantity * rentalDays;
-      if (discountCents > subtotalCents) throw new Error("Item discount cannot exceed its subtotal.");
+      if (discountCents > subtotalCents) throw new InvalidOperationError("Item discount cannot exceed its subtotal.");
 
       return {
         existing,
@@ -842,17 +842,17 @@ export async function cancelBooking(bookingId: string): Promise<BookingDTO> {
     });
 
     if (!booking) {
-      throw new Error("Booking not found.");
+      throw new NotFoundError("Booking not found.");
     }
 
     if (booking.status === "CANCELLED") {
-      throw new Error("Booking is already cancelled.");
+      throw new InvalidOperationError("Booking is already cancelled.");
     }
 
     const physicallyOut = booking.status === "IN_PROGRESS" ||
       ["IN_TRANSIT", "DELIVERED"].includes(booking.delivery?.status ?? "");
     if (physicallyOut && booking.bookingItems.some((item) => item.quantity > item.returnedQuantity)) {
-      throw new Error("Record the actual return before cancelling a booking with items physically out.");
+      throw new InvalidOperationError("Record the actual return before cancelling a booking with items physically out.");
     }
 
     if (booking.delivery?.status === "SCHEDULED") {
@@ -916,7 +916,7 @@ export async function updateBookingStatus(
         delivery: { select: { status: true } },
       },
     });
-    if (!booking) throw new Error("Booking not found.");
+    if (!booking) throw new NotFoundError("Booking not found.");
     if (booking.status === newStatus) {
       return { booking: serializeBooking(booking as Awaited<ReturnType<typeof prisma.booking.findUnique>>), changed: false };
     }
@@ -936,7 +936,7 @@ export async function updateBookingStatus(
       outstandingItems.length > 0 &&
       ["PENDING", "CONFIRMED", "CANCELLED", "NO_SHOW"].includes(newStatus)
     ) {
-      throw new Error("Record the actual return before changing the status of a booking with items physically out.");
+      throw new InvalidOperationError("Record the actual return before changing the status of a booking with items physically out.");
     }
 
     if (newStatus === "CONFIRMED") {
@@ -944,13 +944,13 @@ export async function updateBookingStatus(
         where: { bookingId, organizationId, status: "COMPLETED", type: { in: ["RENTAL", "SECURITY_DEPOSIT"] } },
       });
       if (completedPayments === 0) {
-        throw new Error("Record a payment before confirming this booking.");
+        throw new InvalidOperationError("Record a payment before confirming this booking.");
       }
     }
 
     if (newStatus === "COMPLETED") {
       if (outstandingItems.length > 0) {
-        throw new Error("Record all item returns before completing this booking.");
+        throw new InvalidOperationError("Record all item returns before completing this booking.");
       }
     }
 
@@ -991,7 +991,7 @@ export async function updateBookingStatus(
         const inventoryItem = inventoryItems.find((row) => row.id === item.inventoryItemId);
         const available = availability.get(item.inventoryItemId)?.availableQuantity ?? 0;
         if (!inventoryItem || inventoryItem.status !== "AVAILABLE" || quantity > available) {
-          throw new Error(`Insufficient availability for ${inventoryItem?.name ?? "one or more items"}.`);
+          throw new InvalidOperationError(`Insufficient availability for ${inventoryItem?.name ?? "one or more items"}.`);
         }
       }
 

@@ -5,6 +5,15 @@ const passwordRegex = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&^#])[A-Za-z\d
 const passwordErrorMsg =
   "Password must be at least 12 characters and contain uppercase, lowercase, number, and special character (@$!%*?&^#).";
 
+export const passwordSchema = z
+  .string()
+  .max(128, "Password cannot exceed 128 characters.")
+  .regex(passwordRegex, passwordErrorMsg)
+  .refine(
+    (password) => !isCommonPassword(password),
+    "This password is too common. Choose a more unique password.",
+  );
+
 export const signupPayloadSchema = z.object({
   organizationName: z.preprocess(
     (value) => (typeof value === "string" && value.trim() === "" ? undefined : value),
@@ -26,13 +35,7 @@ export const signupPayloadSchema = z.object({
     .email("Enter a valid email address.")
     .max(254, "Email cannot exceed 254 characters.")
     .toLowerCase(),
-  password: z
-    .string()
-    .regex(passwordRegex, passwordErrorMsg)
-    .refine(
-      (password) => !isCommonPassword(password),
-      "This password is too common. Choose a more unique password.",
-    ),
+  password: passwordSchema,
 }).superRefine((payload, context) => {
   if (!payload.invitationToken && !payload.organizationName) {
     context.addIssue({ code: "custom", path: ["organizationName"], message: "Business name is required." });
@@ -41,7 +44,8 @@ export const signupPayloadSchema = z.object({
 
 export const loginPayloadSchema = z.object({
   email: z.string().trim().email("Enter a valid email address.").toLowerCase(),
-  password: z.string().min(1, "Password is required."),
+  password: z.string().min(1, "Password is required.").max(256, "Password is too long."),
+  remember: z.preprocess((value) => value === "on" || value === "true" || value === true, z.boolean()).default(false),
 });
 
 // Common passwords to block

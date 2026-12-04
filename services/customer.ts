@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { ConflictError, InvalidOperationError } from "@/lib/domainErrors";
 import { requirePermission } from "@/lib/permissions";
 import { hasPermission } from "@/lib/rolePolicy";
 import type { CustomerPayload, CustomerDTO, CustomerDetailDTO, CustomerSearchParams } from "@/types/customer";
@@ -17,7 +18,7 @@ function decimalToCents(value: unknown): number {
     ? value.toString()
     : String(value);
   const match = normalized.match(/^(-?)(\d+)(?:\.(\d{1,2}))?$/);
-  if (!match) throw new Error("Monetary values must have at most two decimal places.");
+  if (!match) throw new InvalidOperationError("Monetary values must have at most two decimal places.");
   const cents = Number(match[2]) * 100 + Number((match[3] ?? "").padEnd(2, "0"));
   return match[1] ? -cents : cents;
 }
@@ -76,7 +77,7 @@ export async function updateCustomer(id: string, payload: CustomerPayload): Prom
   const user = await requirePermission("customers:write");
   const existing = await prisma.customer.findFirst({ where: { id, organizationId: user.organizationId! } });
   if (!existing) {
-    throw new Error("Customer not found in this workspace.");
+    throw new InvalidOperationError("Customer not found in this workspace.");
   }
 
   const normalizedPayload = {
@@ -106,22 +107,21 @@ export async function updateCustomer(id: string, payload: CustomerPayload): Prom
 }
 
 export async function deleteCustomer(id: string): Promise<boolean> {
-  try {
-    const user = await requirePermission("customers:delete");
-    const existing = await prisma.customer.findFirst({ where: { id, organizationId: user.organizationId! } });
-    if (!existing) {
-      return false;
-    }
-
-    if (await prisma.booking.count({ where: { customerId: id, organizationId: user.organizationId! } })) {
-      throw new Error("Customers with booking history cannot be deleted.");
-    }
-
-    await prisma.customer.deleteMany({ where: { id, organizationId: user.organizationId! } });
-    return true;
-  } catch {
+  const user = await requirePermission("customers:delete");
+  const existing = await prisma.customer.findFirst({
+    where: { id, organizationId: user.organizationId! },
+    select: { id: true },
+  });
+  if (!existing) {
     return false;
   }
+
+  if (await prisma.booking.count({ where: { customerId: id, organizationId: user.organizationId! } })) {
+    throw new ConflictError("Customers with booking history cannot be deleted.");
+  }
+
+  await prisma.customer.deleteMany({ where: { id, organizationId: user.organizationId! } });
+  return true;
 }
 
 export async function listCustomers(params: CustomerSearchParams = {}): Promise<{ customers: CustomerDTO[]; total: number }> {

@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getAuthenticatedUser } from "@/lib/apiAuth";
-import { apiError, prismaErrorCode, validationError } from "@/lib/apiErrors";
+import { apiError, apiErrorFromException, validationError } from "@/lib/apiErrors";
 import {
   inventoryFiltersSchema,
   inventoryItemPayloadSchema,
@@ -44,11 +44,9 @@ export async function POST(request: Request) {
     const item = await createInventoryItem(payload.data);
     return NextResponse.json({ item }, { status: 201 });
   } catch (error) {
-    if (prismaErrorCode(error) === "P2002") {
-      return apiError("An inventory item with this SKU already exists.", 409);
-    }
-
-    return apiError("Inventory item could not be created.", 500);
+    return apiErrorFromException(error, "Inventory item could not be created.", 500, {
+      conflict: "An inventory item with this SKU already exists.",
+    });
   }
 }
 

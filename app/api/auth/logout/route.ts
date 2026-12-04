@@ -1,20 +1,7 @@
-import { clearAuthCookie } from "@/lib/cookies";
-import { enforceRateLimit } from "@/lib/rateLimiter";
 import { NextResponse } from "next/server";
+import { clearAuthCookie } from "@/lib/cookies";
 
-export async function POST(request: Request) {
-  // Rate limiting for logout attempts
-  const rateLimit = enforceRateLimit(request, "auth-logout");
-  if (!rateLimit.allowed) {
-    return NextResponse.json(
-      { error: "Too many logout attempts. Try again later." },
-      {
-        status: 429,
-        headers: { "Retry-After": String(rateLimit.retryAfter ?? 60) },
-      },
-    );
-  }
-
+export async function POST() {
   await clearAuthCookie();
   return NextResponse.json({ success: true });
 }

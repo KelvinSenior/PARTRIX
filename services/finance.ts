@@ -211,9 +211,10 @@ export async function recordPayment(payload: PaymentPayload, processedById?: str
   return result;
 }
 
-export async function listPayments(start?: Date, end?: Date) {
+export async function listPayments(start?: Date, end?: Date, options: { bookingId?: string } = {}) {
   const user = await requirePermission("finance:read");
   const where: any = { organizationId: user.organizationId! };
+  if (options.bookingId) where.bookingId = options.bookingId;
   if (start || end) where.processedAt = {};
   if (start) where.processedAt.gte = start;
   if (end) where.processedAt.lte = end;
@@ -221,7 +222,7 @@ export async function listPayments(start?: Date, end?: Date) {
   const payments = await prisma.payment.findMany({
     where,
     orderBy: { processedAt: "desc" },
-    take: 200,
+    ...(options.bookingId ? {} : { take: 200 }),
     include: { booking: { include: { customer: true } } },
   });
 

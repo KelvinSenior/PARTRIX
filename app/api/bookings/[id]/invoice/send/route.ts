@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getAuthenticatedUser } from "@/lib/apiAuth";
-import { apiError, validationError } from "@/lib/apiErrors";
+import { apiError, apiErrorFromException, validationError } from "@/lib/apiErrors";
 import { sendInvoiceEmail } from "@/services/invoice";
 import { hasPermission } from "@/lib/rolePolicy";
 
@@ -34,6 +34,6 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
 
     return NextResponse.json({ success: true, ...result }, { status: 200 });
   } catch (error) {
-    return apiError((error as Error).message || "Invoice could not be sent.", 400);
+    return apiErrorFromException(error, "Invoice could not be sent.");
   }
 }

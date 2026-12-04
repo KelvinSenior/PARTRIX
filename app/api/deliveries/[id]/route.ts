@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getAuthenticatedUser } from "@/lib/apiAuth";
-import { apiError, validationError } from "@/lib/apiErrors";
+import { apiError, apiErrorFromException, validationError } from "@/lib/apiErrors";
 import { deliveryUpdateSchema } from "@/lib/deliveryValidation";
 import { getDelivery, updateDelivery } from "@/services/delivery";
 import { z } from "zod";
@@ -38,7 +38,7 @@ export async function PATCH(request: Request, context: RouteContext) {
   try {
     const updated = await updateDelivery(parsedId.data, parsed.data as any);
     return NextResponse.json({ delivery: updated });
-  } catch (err: any) {
-    return apiError(err.message ?? "Failed to update delivery.", 400);
+  } catch (err) {
+    return apiErrorFromException(err, "Failed to update delivery.");
   }
 }
