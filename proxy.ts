@@ -54,5 +54,8 @@ export const config = {
     "/deliveries/:path*",
     "/finance/:path*",
     "/damage/:path*",
+    "/calendar/:path*",
+    "/settings/:path*",
+    "/notifications/:path*",
   ],
 };

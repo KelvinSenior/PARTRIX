@@ -72,13 +72,38 @@ export function formatAmount(value: number, settings?: Partial<SettingsDTO> | nu
     : `${sign}${symbol}${numberText}`;
 }
 
+function datePartsFor(value: string | Date, timeZone: string) {
+  // Plain calendar dates ("2026-12-10") are shown exactly as written.
+  if (typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value)) {
+    return { year: value.slice(0, 4), month: value.slice(5, 7), day: value.slice(8, 10) };
+  }
+  const date = value instanceof Date ? value : new Date(value);
+  if (Number.isNaN(date.getTime())) return null;
+
+  // Booking dates are stored as calendar dates at UTC midnight; read them in UTC so
+  // they never shift a day. Real timestamps are shown in the workspace time zone.
+  const isCalendarDate = date.getUTCHours() === 0 && date.getUTCMinutes() === 0 && date.getUTCSeconds() === 0 && date.getUTCMilliseconds() === 0;
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone: isCalendarDate ? "UTC" : timeZone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(date);
+  const lookup = Object.fromEntries(parts.map(({ type, value: part }) => [type, part]));
+  return { year: lookup.year, month: lookup.month, day: lookup.day };
+}
+
 export function formatDate(value: string | Date | null | undefined, settings?: Partial<SettingsDTO> | null) {
   if (!value) return "";
-  const dateValue = value instanceof Date ? value : new Date(value);
-  if (Number.isNaN(dateValue.getTime())) return "";
-  const year = dateValue.getFullYear();
-  const month = String(dateValue.getMonth() + 1).padStart(2, "0");
-  const day = String(dateValue.getDate()).padStart(2, "0");
+  let parts: { year: string; month: string; day: string } | null;
+  try {
+    parts = datePartsFor(value, settings?.localization?.timeZone || defaultTimeZone);
+  } catch {
+    // Unknown time zone in settings: fall back to UTC rather than failing to render.
+    parts = datePartsFor(value, "UTC");
+  }
+  if (!parts) return "";
+  const { year, month, day } = parts;
   const format = settings?.localization?.dateFormat ?? defaultDateFormat;
   switch (format) {
     case "MM/DD/YYYY":

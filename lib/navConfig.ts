@@ -12,6 +12,7 @@ import {
   AlertTriangle,
   Bell,
   CalendarPlus,
+  CalendarRange,
   CreditCard,
   PackagePlus,
   Truck as TruckIcon,
@@ -31,6 +32,7 @@ export type NavItem = {
 export const primaryNavItems: NavItem[] = [
   { label: "Overview", href: "/dashboard", icon: LayoutDashboard },
   { label: "Bookings", href: "/bookings", icon: CalendarDays },
+  { label: "Calendar", href: "/calendar", icon: CalendarRange, permission: "bookings:read" },
   { label: "Deliveries", href: "/deliveries", icon: Truck },
   { label: "Inventory", href: "/inventory", icon: Package },
   { label: "Customers", href: "/customers", icon: Users },
@@ -52,6 +54,7 @@ export const mobileTabsRight: NavItem[] = [
 
 /** Everything else, shown in the "More" sheet. */
 export const mobileMoreItems: NavItem[] = [
+  { label: "Calendar", href: "/calendar", icon: CalendarRange, permission: "bookings:read" },
   { label: "Deliveries", href: "/deliveries", icon: Truck },
   { label: "Customers", href: "/customers", icon: Users },
   { label: "Finance", href: "/finance", icon: Wallet, permission: "finance:read" },

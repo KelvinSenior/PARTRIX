@@ -7,7 +7,9 @@ import PageHeader from "@/components/layout/PageHeader";
 import Pagination from "@/components/ui/Pagination";
 import { listBookings } from "@/services/booking";
 import { getOrganizationSettings } from "@/services/settings";
-import { appCard } from "@/lib/appStyles";
+import Link from "next/link";
+import { CalendarRange } from "lucide-react";
+import { appBtnSecondary, appCard } from "@/lib/appStyles";
 import { hasPermission } from "@/lib/rolePolicy";
 
 type BookingSearchParams = { q?: string; status?: string; from?: string; to?: string; page?: string; pageSize?: string };
@@ -36,6 +38,12 @@ export default async function BookingsPage({
         eyebrow="Booking management"
         title="Bookings"
         description="Create and manage rental bookings with availability checks, fees, and returns."
+        actions={
+          <Link href="/calendar" className={appBtnSecondary}>
+            <CalendarRange className="h-4 w-4" aria-hidden />
+            Calendar view
+          </Link>
+        }
       />
 
       {hasPermission(user.role, "bookings:create") ? (
