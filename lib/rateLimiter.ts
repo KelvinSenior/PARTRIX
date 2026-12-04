@@ -48,13 +48,18 @@ export async function consumeRateLimit(key: string, policy: RateLimitPolicy): Pr
   const now = Date.now();
   const windowEnd = new Date(now + policy.windowSeconds * 1000);
 
+  // Prisma stores DateTime as UTC wall-clock in "timestamp" columns, so convert
+  // explicitly to UTC instead of relying on the session time zone.
+  const nowUtc = new Date(now).toISOString();
+  const windowEndUtc = windowEnd.toISOString();
+
   try {
     const rows = await prisma.$queryRaw<Array<{ count: number; resetAt: Date }>>`
       INSERT INTO "RateLimitBucket" ("key", "count", "resetAt")
-      VALUES (${key}, 1, ${windowEnd})
+      VALUES (${key}, 1, (${windowEndUtc}::timestamptz AT TIME ZONE 'UTC'))
       ON CONFLICT ("key") DO UPDATE SET
-        "count" = CASE WHEN "RateLimitBucket"."resetAt" <= NOW() THEN 1 ELSE "RateLimitBucket"."count" + 1 END,
-        "resetAt" = CASE WHEN "RateLimitBucket"."resetAt" <= NOW() THEN EXCLUDED."resetAt" ELSE "RateLimitBucket"."resetAt" END
+        "count" = CASE WHEN "RateLimitBucket"."resetAt" <= (${nowUtc}::timestamptz AT TIME ZONE 'UTC') THEN 1 ELSE "RateLimitBucket"."count" + 1 END,
+        "resetAt" = CASE WHEN "RateLimitBucket"."resetAt" <= (${nowUtc}::timestamptz AT TIME ZONE 'UTC') THEN EXCLUDED."resetAt" ELSE "RateLimitBucket"."resetAt" END
       RETURNING "count", "resetAt"`;
 
     if (Math.random() < 0.01) {

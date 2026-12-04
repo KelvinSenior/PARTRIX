@@ -402,6 +402,9 @@ export async function getFinanceSummary(start?: Date, end?: Date): Promise<Finan
   const timeZone = settings.localization?.timeZone || "UTC";
   const from = start ?? new Date(0);
   const to = end ?? new Date();
+  // Columns hold UTC wall-clock times; pass ISO strings and convert explicitly.
+  const fromUtc = from.toISOString();
+  const toUtc = to.toISOString();
 
   const paymentWhere = {
     organizationId,
@@ -424,14 +427,16 @@ export async function getFinanceSummary(start?: Date, end?: Date): Promise<Finan
       FROM "Payment"
       WHERE "organizationId" = ${organizationId}::uuid
         AND "status" = 'COMPLETED' AND "type" = 'RENTAL'
-        AND "processedAt" >= ${from} AND "processedAt" <= ${to}
+        AND "processedAt" >= (${fromUtc}::timestamptz AT TIME ZONE 'UTC')
+        AND "processedAt" <= (${toUtc}::timestamptz AT TIME ZONE 'UTC')
       GROUP BY 1`,
     prisma.$queryRaw<MonthlyTotalRow[]>`
       SELECT to_char(date_trunc('month', ("incurredAt" AT TIME ZONE 'UTC') AT TIME ZONE ${timeZone}), 'YYYY-MM') AS "month",
              SUM("amount")::text AS "total"
       FROM "Expense"
       WHERE "organizationId" = ${organizationId}::uuid
-        AND "incurredAt" >= ${from} AND "incurredAt" <= ${to}
+        AND "incurredAt" >= (${fromUtc}::timestamptz AT TIME ZONE 'UTC')
+        AND "incurredAt" <= (${toUtc}::timestamptz AT TIME ZONE 'UTC')
       GROUP BY 1`,
   ]);
 
