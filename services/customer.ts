@@ -232,7 +232,9 @@ export async function getCustomerAnalytics(id: string) {
     (paymentSum, payment) => paymentSum + (payment.type === "REFUND" ? -1 : 1) * decimalToCents(payment.amount),
     0,
   ), 0) / 100;
-  const totalOutstanding = bookings.reduce((sum, booking) => sum + decimalToCents(booking.balanceDue), 0) / 100;
+  const totalOutstanding = bookings
+    .filter((booking) => booking.status !== "CANCELLED" && booking.status !== "NO_SHOW")
+    .reduce((sum, booking) => sum + decimalToCents(booking.balanceDue), 0) / 100;
   const avgOrderValue = totalBookings > 0 ? totalRevenue / totalBookings : 0;
 
   // Bookings by status

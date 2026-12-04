@@ -1,6 +1,7 @@
 import type { BookingPayload, BookingDTO, BookingListResponse, BookingReturnPayload, BookingStatus } from "@/types/booking";
 import type { Prisma } from "@/app/generated/prisma";
 import { prisma } from "@/lib/prisma";
+import { runSerializable } from "@/lib/transactions";
 import { requirePermission } from "@/lib/permissions";
 import { getOrganizationSettings } from "@/services/settings";
 import { logActivity } from "@/services/audit";
@@ -41,6 +42,10 @@ function toCents(value: number | string | { toString: () => string }): number {
   const fraction = Number((match[3] ?? "").padEnd(2, "0"));
   const cents = Number(match[2]) * 100 + fraction;
   return match[1] ? -cents : cents;
+}
+
+function startOfUtcDay(date: Date): number {
+  return Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate());
 }
 
 function getRentalDays(eventDate: Date, returnDate: Date | null): number {
@@ -111,7 +116,9 @@ async function findOrCreateCustomer(customer: BookingPayload["customer"], tx: an
   }
 
   if (customer.email) {
-    const existingCustomer = await tx.customer.findFirst({ where: { email: customer.email, organizationId } });
+    const existingCustomer = await tx.customer.findFirst({
+      where: { email: { equals: customer.email.trim(), mode: "insensitive" }, organizationId },
+    });
     if (existingCustomer) {
       return { connect: { id: existingCustomer.id } };
     }
@@ -130,23 +137,6 @@ async function findOrCreateCustomer(customer: BookingPayload["customer"], tx: an
   };
 }
 
-async function runSerializable<T>(operation: (tx: Prisma.TransactionClient) => Promise<T>): Promise<T> {
-  for (let attempt = 0; attempt < 3; attempt += 1) {
-    try {
-      return await prisma.$transaction(operation, {
-        isolationLevel: "Serializable",
-        timeout: 20000,
-        maxWait: 20000,
-      });
-    } catch (error) {
-      const code = typeof error === "object" && error !== null && "code" in error
-        ? (error as { code?: unknown }).code
-        : null;
-      if (code !== "P2034" || attempt === 2) throw error;
-    }
-  }
-  throw new Error("Booking transaction could not be completed.");
-}
 
 async function computeBookingTotals(
   payload: BookingPayload,
@@ -662,7 +652,7 @@ export async function updateBookingItems(
   return runSerializable(async (tx) => {
     const booking = await tx.booking.findFirst({
       where: { id: bookingId, organizationId },
-      include: { bookingItems: true },
+      include: { bookingItems: true, delivery: { select: { scheduledAt: true, status: true } } },
     });
 
     if (!booking) {
@@ -686,6 +676,12 @@ export async function updateBookingItems(
       : changes.returnDate ? new Date(changes.returnDate) : null;
     if (updatedReturnDate && updatedReturnDate < updatedEventDate) {
       throw new Error("Return date must be on or after the event date.");
+    }
+    const scheduledDelivery = booking.delivery && booking.delivery.status !== "CANCELLED"
+      ? booking.delivery.scheduledAt
+      : booking.deliveryDate;
+    if (scheduledDelivery && startOfUtcDay(scheduledDelivery) > startOfUtcDay(updatedEventDate)) {
+      throw new Error("The scheduled delivery is after the new event date. Reschedule the delivery first.");
     }
     const rentalDays = getRentalDays(updatedEventDate, updatedReturnDate);
 
@@ -812,6 +808,23 @@ export async function updateBookingItems(
       },
     });
 
+    await logActivity({
+      tx,
+      organizationId,
+      userId: user.id,
+      bookingId,
+      action: "Edit booking items",
+      entity: "Booking",
+      entityId: bookingId,
+      details: {
+        items: itemChanges.map((item) => ({ inventoryItemId: item.inventoryItemId, quantity: item.quantity })),
+        eventDate: updatedEventDate.toISOString(),
+        returnDate: updatedReturnDate?.toISOString() ?? null,
+        totalAmount: totalCents / 100,
+      },
+      level: "INFO",
+    });
+
     return serializeBooking(updatedBooking as Awaited<ReturnType<typeof prisma.booking.findUnique>>);
   });
 }
@@ -924,6 +937,15 @@ export async function updateBookingStatus(
       ["PENDING", "CONFIRMED", "CANCELLED", "NO_SHOW"].includes(newStatus)
     ) {
       throw new Error("Record the actual return before changing the status of a booking with items physically out.");
+    }
+
+    if (newStatus === "CONFIRMED") {
+      const completedPayments = await tx.payment.count({
+        where: { bookingId, organizationId, status: "COMPLETED", type: { in: ["RENTAL", "SECURITY_DEPOSIT"] } },
+      });
+      if (completedPayments === 0) {
+        throw new Error("Record a payment before confirming this booking.");
+      }
     }
 
     if (newStatus === "COMPLETED") {

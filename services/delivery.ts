@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { runSerializable } from "@/lib/transactions";
 import type { Prisma } from "@/app/generated/prisma";
 import { requirePermission } from "@/lib/permissions";
 import { getOrganizationSettings } from "@/services/settings";
@@ -32,25 +33,6 @@ const include = {
   customer: { select: { firstName: true, lastName: true } },
 };
 
-async function runSerializable<T>(
-  operation: (tx: Prisma.TransactionClient) => Promise<T>,
-): Promise<T> {
-  for (let attempt = 0; attempt < 3; attempt += 1) {
-    try {
-      return await prisma.$transaction(operation, {
-        isolationLevel: "Serializable",
-        timeout: 20000,
-        maxWait: 20000,
-      });
-    } catch (error) {
-      const code = typeof error === "object" && error !== null && "code" in error
-        ? (error as { code?: unknown }).code
-        : null;
-      if (code !== "P2034" || attempt === 2) throw error;
-    }
-  }
-  throw new Error("Delivery transaction could not be completed.");
-}
 
 async function ensureBookingAvailability(
   tx: Prisma.TransactionClient,

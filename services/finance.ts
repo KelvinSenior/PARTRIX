@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { CLOSED_BOOKING_STATUSES, runSerializable } from "@/lib/transactions";
 import { requirePermission } from "@/lib/permissions";
 import { logActivity } from "@/services/audit";
 import { getOrganizationSettings } from "@/services/settings";
@@ -41,7 +42,7 @@ export async function recordPayment(payload: PaymentPayload, processedById?: str
     throw new InvalidOperationError("Transaction reference is required by workspace settings.");
   }
 
-  const result = await prisma.$transaction(async (tx) => {
+  const result = await runSerializable(async (tx) => {
     const now = new Date();
     const paymentType = payload.type ?? "RENTAL";
     const booking = payload.bookingId
@@ -60,6 +61,23 @@ export async function recordPayment(payload: PaymentPayload, processedById?: str
       const depositRefundedCents = toCents(booking.depositRefunded);
       if (paymentType === "REFUND" && amountCents > depositPaidCents - depositRefundedCents) {
         throw new InvalidOperationError("Refund exceeds the refundable deposit balance.");
+      }
+      if (paymentType !== "REFUND") {
+        if (booking.status === "CANCELLED") {
+          throw new InvalidOperationError("Payments cannot be recorded against a cancelled booking.");
+        }
+        const depositOutstandingCents = Math.max(0, toCents(booking.depositAmount) - depositPaidCents);
+        const collectableCents = paymentType === "SECURITY_DEPOSIT"
+          ? depositOutstandingCents
+          : Math.max(0, toCents(booking.balanceDue));
+        if (amountCents > collectableCents) {
+          const label = paymentType === "SECURITY_DEPOSIT" ? "outstanding deposit" : "balance due";
+          throw new InvalidOperationError(
+            collectableCents === 0
+              ? `This booking has no ${label} left to collect.`
+              : `Amount exceeds the ${label} of ${formatAmount(collectableCents / 100, settings)}.`,
+          );
+        }
       }
     }
 
@@ -313,7 +331,7 @@ export async function getFinanceSummary(start?: Date, end?: Date): Promise<Finan
   const expenseCents = expenses.reduce((sum, expense) => sum + toCents(expense.amount), 0);
 
   // outstanding - sum of booking.balanceDue > 0
-  const outstandingBookings = await prisma.booking.findMany({ where: { ...where, balanceDue: { gt: 0 } as any } as any, select: { balanceDue: true } as any });
+  const outstandingBookings = await prisma.booking.findMany({ where: { ...where, status: { notIn: [...CLOSED_BOOKING_STATUSES] }, balanceDue: { gt: 0 } as any } as any, select: { balanceDue: true } as any });
   const outstandingCents = outstandingBookings.reduce((sum, booking) => sum + toCents(booking.balanceDue), 0);
 
   // monthly analytics: naive grouping by YYYY-MM
@@ -353,7 +371,7 @@ export async function getFinanceSummary(start?: Date, end?: Date): Promise<Finan
 
 export async function getCustomerDebts(): Promise<Array<{ customerId: string; customerName: string; email: string | null; outstanding: number }>> {
   const user = await requirePermission("finance:read");
-  const bookings = await prisma.booking.findMany({ where: { organizationId: user.organizationId!, balanceDue: { gt: 0 } as any }, include: { customer: true } as any }) as any[];
+  const bookings = await prisma.booking.findMany({ where: { organizationId: user.organizationId!, status: { notIn: [...CLOSED_BOOKING_STATUSES] }, balanceDue: { gt: 0 } as any }, include: { customer: true } as any }) as any[];
   const map: Record<string, { customerId: string; customerName: string; email: string | null; outstandingCents: number }> = {};
 
   for (const b of bookings) {
