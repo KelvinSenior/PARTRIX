@@ -1,7 +1,6 @@
 "use client";
 
 import { Loader2 } from "lucide-react";
-import { motion } from "framer-motion";
 
 type AuthPrimaryButtonProps = {
   isLoading: boolean;
@@ -11,12 +10,10 @@ type AuthPrimaryButtonProps = {
 
 export default function AuthPrimaryButton({ isLoading, label, loadingLabel }: AuthPrimaryButtonProps) {
   return (
-    <motion.button
+    <button
       type="submit"
       disabled={isLoading}
-      whileTap={{ scale: 0.985 }}
-      whileHover={{ y: -1 }}
-      className="inline-flex h-14 w-full items-center justify-center gap-2 rounded-2xl bg-[#22D3EE] px-5 text-base font-semibold text-[#050816] shadow-[0_8px_28px_rgba(34,211,238,0.35)] transition hover:bg-cyan-300 disabled:cursor-not-allowed disabled:opacity-60"
+      className="inline-flex h-14 w-full items-center justify-center gap-2 rounded-2xl bg-[#22D3EE] px-5 text-base font-semibold text-[#050816] shadow-[0_8px_28px_rgba(34,211,238,0.35)] transition hover:-translate-y-px hover:bg-cyan-300 active:scale-[0.985] disabled:cursor-not-allowed disabled:opacity-60"
     >
       {isLoading ? (
         <>
@@ -26,6 +23,6 @@ export default function AuthPrimaryButton({ isLoading, label, loadingLabel }: Au
       ) : (
         label
       )}
-    </motion.button>
+    </button>
   );
 }

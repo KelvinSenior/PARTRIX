@@ -5,7 +5,7 @@ import Link from "next/link";
 export default async function LoginPage({
   searchParams,
 }: {
-  searchParams: Promise<{ error?: string }>;
+  searchParams: Promise<{ error?: string; reset?: string }>;
 }) {
   const params = await searchParams;
 
@@ -28,7 +28,7 @@ export default async function LoginPage({
         </div>
       }
     >
-        <LoginForm initialError={params.error} />
+        <LoginForm initialError={params.error} notice={params.reset ? "Your password was changed. Sign in with your new password." : undefined} />
     </AuthShell>
   );
 }

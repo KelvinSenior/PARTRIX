@@ -36,25 +36,26 @@ model Organization {
 }
 
 model User {
-  id                 String                   @id @default(uuid()) @db.Uuid
-  email              String                   @unique
-  password           String
-  name               String?
-  role               UserRole                 @default(STAFF)
-  status             UserStatus               @default(ACTIVE)
+  id                  String                   @id @default(uuid()) @db.Uuid
+  email               String                   @unique
+  password            String
+  name                String?
+  role                UserRole                 @default(STAFF)
+  status              UserStatus               @default(ACTIVE)
   /// Incremented to invalidate every existing session (password change/reset).
-  tokenVersion       Int                      @default(0)
-  organization       Organization?            @relation(fields: [organizationId], references: [id], onDelete: SetNull)
-  organizationId     String?                  @db.Uuid
-  bookings           Booking[]                @relation("UserCreatedBookings")
-  payments           Payment[]                @relation("PaymentProcessedBy")
-  expenses           Expense[]                @relation("ExpenseCreatedBy")
-  damageReports      DamageReport[]
-  activityLogs       ActivityLog[]
-  notifications      Notification[]
-  createdInvitations OrganizationInvitation[] @relation("InvitationCreatedBy")
-  createdAt          DateTime                 @default(now())
-  updatedAt          DateTime                 @updatedAt
+  tokenVersion        Int                      @default(0)
+  organization        Organization?            @relation(fields: [organizationId], references: [id], onDelete: SetNull)
+  organizationId      String?                  @db.Uuid
+  bookings            Booking[]                @relation("UserCreatedBookings")
+  payments            Payment[]                @relation("PaymentProcessedBy")
+  expenses            Expense[]                @relation("ExpenseCreatedBy")
+  damageReports       DamageReport[]
+  activityLogs        ActivityLog[]
+  notifications       Notification[]
+  createdInvitations  OrganizationInvitation[] @relation("InvitationCreatedBy")
+  passwordResetTokens PasswordResetToken[]
+  createdAt           DateTime                 @default(now())
+  updatedAt           DateTime                 @updatedAt
 
   @@index([email])
   @@index([organizationId])
@@ -354,6 +355,19 @@ model StoredImage {
   createdAt      DateTime        @default(now())
 
   @@index([organizationId])
+}
+
+/// Single-use password reset tokens. Only a SHA-256 hash of the token is stored.
+model PasswordResetToken {
+  id        String    @id @default(uuid()) @db.Uuid
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId    String    @db.Uuid
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId])
 }
 
 /// Fixed-window counters for rate limiting across serverless instances.

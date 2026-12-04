@@ -36,6 +36,8 @@ export default function TeamMembersPanel({ canManageMembers }: { canManageMember
   const [busy, setBusy] = useState(false);
   const [actionBusy, setActionBusy] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [resetLink, setResetLink] = useState<{ email: string; url: string; hours: number } | null>(null);
+  const [copiedResetLink, setCopiedResetLink] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   async function loadTeamData() {
@@ -179,6 +181,38 @@ export default function TeamMembersPanel({ canManageMembers }: { canManageMember
     }
   }
 
+  async function createResetLink(memberId: string) {
+    const member = members.find((current) => current.id === memberId);
+    setError(null);
+    setNotice(null);
+    setResetLink(null);
+    setCopiedResetLink(false);
+    setActionBusy(`reset:${memberId}`);
+
+    try {
+      const response = await fetch(`/api/organization/members/${memberId}/reset-link`, { method: "POST" });
+      const payload = await response.json().catch(() => null);
+      if (!response.ok || !payload?.url) {
+        throw new Error(payload?.message || "Unable to create a reset link.");
+      }
+      setResetLink({ email: member?.email ?? "the member", url: payload.url, hours: payload.expiresInHours ?? 24 });
+    } catch (resetError) {
+      setError(resetError instanceof Error ? resetError.message : "Unable to create a reset link.");
+    } finally {
+      setActionBusy(null);
+    }
+  }
+
+  async function copyResetLink() {
+    if (!resetLink) return;
+    try {
+      await navigator.clipboard.writeText(resetLink.url);
+      setCopiedResetLink(true);
+    } catch {
+      setError("Unable to copy the reset link. Select and copy it instead.");
+    }
+  }
+
   async function revokeInvitation(invitationId: string) {
     const invitation = invitations.find((current) => current.id === invitationId);
     if (!window.confirm(`Revoke the invitation for ${invitation?.email || "this teammate"}?`)) return;
@@ -273,6 +307,29 @@ export default function TeamMembersPanel({ canManageMembers }: { canManageMember
         </div>
       ) : null}
 
+      {resetLink ? (
+        <div className="rounded-xl border border-amber-300/60 bg-amber-50 p-4 dark:border-amber-300/30 dark:bg-amber-500/10">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="min-w-0">
+              <p className="text-sm font-semibold text-amber-950 dark:text-amber-100">Password reset link for {resetLink.email}</p>
+              <p className="mt-1 break-all font-mono text-xs text-amber-900 dark:text-amber-200">{resetLink.url}</p>
+              <p className="mt-1 text-xs text-amber-800 dark:text-amber-200/80">
+                Share it privately. It works once and expires in {resetLink.hours} hours.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => void copyResetLink()}
+              className={appBtnSecondary + " shrink-0"}
+              aria-label={copiedResetLink ? "Reset link copied" : "Copy reset link"}
+            >
+              {copiedResetLink ? <Check className="h-4 w-4" aria-hidden /> : <Copy className="h-4 w-4" aria-hidden />}
+              {copiedResetLink ? "Copied" : "Copy link"}
+            </button>
+          </div>
+        </div>
+      ) : null}
+
       {(error || notice) ? (
         <div
           role={error ? "alert" : "status"}
@@ -325,6 +382,18 @@ export default function TeamMembersPanel({ canManageMembers }: { canManageMember
                       <option value="STAFF">Staff</option>
                     </select>
                   )}
+
+                  {member.role !== "ADMIN" ? (
+                    <button
+                      type="button"
+                      onClick={() => void createResetLink(member.id)}
+                      className={appBtnSecondary}
+                      disabled={actionBusy !== null}
+                      title="Create a one-time link the member can use to set a new password"
+                    >
+                      {actionBusy === `reset:${member.id}` ? "Creating..." : "Reset password"}
+                    </button>
+                  ) : null}
 
                   {member.role !== "ADMIN" ? (
                     <button

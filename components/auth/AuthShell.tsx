@@ -1,6 +1,5 @@
 "use client";
 
-import { motion } from "framer-motion";
 import type { ReactNode } from "react";
 import PartrixLogo from "@/components/brand/PartrixLogo";
 
@@ -46,12 +45,7 @@ export default function AuthShell({ title, subtitle, cardTitle, cardSubtitle, fo
           </div>
         </section>
 
-        <motion.section
-          initial={{ opacity: 0, y: 14 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.35, ease: "easeOut" }}
-          className="mx-auto w-full max-w-lg space-y-6"
-        >
+        <section className="animate-rise mx-auto w-full max-w-lg space-y-6 [animation-duration:350ms]">
           <header className="space-y-3 text-center lg:text-left">
             <div className="inline-flex items-center gap-3 rounded-full border border-slate-300 bg-white/80 px-4 py-2 backdrop-blur dark:border-cyan-200/20 dark:bg-white/5">
               <PartrixLogo size={32} />
@@ -67,7 +61,7 @@ export default function AuthShell({ title, subtitle, cardTitle, cardSubtitle, fo
           </article>
 
           <div className="rounded-2xl border border-slate-200 bg-white/80 p-4 text-center text-sm text-slate-600 dark:border-cyan-200/10 dark:bg-white/[0.04] dark:text-zinc-300">{footer}</div>
-        </motion.section>
+        </section>
       </div>
     </main>
   );

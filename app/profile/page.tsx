@@ -1,5 +1,10 @@
 import { redirect } from "next/navigation";
 import { getCurrentTenantUser } from "@/lib/tenant";
+import AppShell from "@/components/layout/AppShell";
+import PageHeader from "@/components/layout/PageHeader";
+import ChangePasswordForm from "@/components/auth/ChangePasswordForm";
+import LogoutButton from "@/components/auth/LogoutButton";
+import { appBtnSecondary, appCard } from "@/lib/appStyles";
 
 export default async function ProfilePage() {
   const user = await getCurrentTenantUser();
@@ -9,24 +14,37 @@ export default async function ProfilePage() {
   }
 
   return (
-    <main className="min-h-screen bg-zinc-50 px-6 py-12 text-zinc-950 dark:bg-black dark:text-zinc-100">
-      <div className="mx-auto max-w-3xl rounded-3xl border border-zinc-200 bg-white p-10 shadow-lg dark:border-zinc-800 dark:bg-zinc-950">
-        <h1 className="text-3xl font-semibold">Profile</h1>
-        <dl className="mt-8 grid gap-6 sm:grid-cols-2">
-          <div className="rounded-2xl border border-zinc-200 bg-zinc-50 p-6 dark:border-zinc-800 dark:bg-zinc-900">
-            <dt className="text-sm uppercase tracking-[0.3em] text-zinc-500">Name</dt>
-            <dd className="mt-3 text-lg font-semibold">{user.name ?? "–"}</dd>
+    <AppShell user={user} showFab={false}>
+      <PageHeader eyebrow="Account" title="Profile" description="Your account details and sign-in security." />
+
+      <div className="grid gap-5 lg:grid-cols-[0.9fr_1.1fr]">
+        <section className={appCard}>
+          <h2 className="text-lg font-semibold text-slate-900 dark:text-white">Account</h2>
+          <dl className="mt-4 space-y-4 text-sm">
+            <div>
+              <dt className="text-xs uppercase tracking-[0.2em] text-slate-500 dark:text-zinc-500">Name</dt>
+              <dd className="mt-1 text-base font-semibold text-slate-900 dark:text-white">{user.name ?? "—"}</dd>
+            </div>
+            <div>
+              <dt className="text-xs uppercase tracking-[0.2em] text-slate-500 dark:text-zinc-500">Email</dt>
+              <dd className="mt-1 break-all text-base font-semibold text-slate-900 dark:text-white">{user.email}</dd>
+            </div>
+            <div>
+              <dt className="text-xs uppercase tracking-[0.2em] text-slate-500 dark:text-zinc-500">Role</dt>
+              <dd className="mt-1 text-base font-semibold capitalize text-slate-900 dark:text-white">{user.role.toLowerCase()}</dd>
+            </div>
+          </dl>
+          <LogoutButton className={`${appBtnSecondary} mt-6`} label="Log out" />
+        </section>
+
+        <section className={appCard}>
+          <h2 className="text-lg font-semibold text-slate-900 dark:text-white">Change password</h2>
+          <p className="mt-1 text-sm text-slate-500 dark:text-zinc-400">Changing your password signs you out of every other device.</p>
+          <div className="mt-5 max-w-md">
+            <ChangePasswordForm />
           </div>
-          <div className="rounded-2xl border border-zinc-200 bg-zinc-50 p-6 dark:border-zinc-800 dark:bg-zinc-900">
-            <dt className="text-sm uppercase tracking-[0.3em] text-zinc-500">Email</dt>
-            <dd className="mt-3 text-lg font-semibold break-all">{user.email}</dd>
-          </div>
-          <div className="rounded-2xl border border-zinc-200 bg-zinc-50 p-6 dark:border-zinc-800 dark:bg-zinc-900 sm:col-span-2">
-            <dt className="text-sm uppercase tracking-[0.3em] text-zinc-500">Role</dt>
-            <dd className="mt-3 text-lg font-semibold">{user.role}</dd>
-          </div>
-        </dl>
+        </section>
       </div>
-    </main>
+    </AppShell>
   );
 }

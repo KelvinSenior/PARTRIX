@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { AnimatePresence, motion } from "framer-motion";
 import { Building2, Lock, Mail, Phone, User } from "lucide-react";
 import AuthInput from "@/components/auth/AuthInput";
 import AuthPrimaryButton from "@/components/auth/AuthPrimaryButton";
@@ -72,11 +71,9 @@ export default function SignupForm({ initialError, invitationToken }: { initialE
           <span>{Math.round(progress)}%</span>
         </div>
         <div className="h-2 rounded-full bg-slate-900/80">
-          <motion.div
-            className="h-full rounded-full bg-gradient-to-r from-cyan-300 via-sky-400 to-blue-500"
-            initial={false}
-            animate={{ width: `${progress}%` }}
-            transition={{ duration: 0.25, ease: "easeOut" }}
+          <div
+            className="h-full rounded-full bg-gradient-to-r from-cyan-300 via-sky-400 to-blue-500 transition-[width] duration-300 ease-out"
+            style={{ width: `${progress}%` }}
           />
         </div>
       </div>
@@ -93,15 +90,7 @@ export default function SignupForm({ initialError, invitationToken }: { initialE
       <input type="hidden" name="email" value={email} />
       <input type="hidden" name="password" value={password} />
 
-      <AnimatePresence mode="wait">
-        <motion.div
-          key={step}
-          initial={{ opacity: 0, x: 18 }}
-          animate={{ opacity: 1, x: 0 }}
-          exit={{ opacity: 0, x: -18 }}
-          transition={{ duration: 0.2, ease: "easeOut" }}
-          className="space-y-4"
-        >
+      <div key={step} className="animate-step-in space-y-4">
           {step === 1 ? (
             <>
               {invitationToken ? null : (
@@ -178,20 +167,14 @@ export default function SignupForm({ initialError, invitationToken }: { initialE
 
           {step === 4 ? (
             <div className="rounded-2xl border border-cyan-200/30 bg-cyan-50 p-5 text-center dark:border-cyan-200/20 dark:bg-cyan-400/10">
-              <motion.div
-                className="mx-auto h-14 w-14 rounded-full bg-gradient-to-br from-cyan-600 to-blue-600 dark:from-cyan-300 dark:to-blue-500"
-                initial={{ scale: 0.8, opacity: 0 }}
-                animate={{ scale: 1, opacity: 1 }}
-                transition={{ duration: 0.25 }}
-              />
+              <div className="animate-pop mx-auto h-14 w-14 rounded-full bg-gradient-to-br from-cyan-600 to-blue-600 dark:from-cyan-300 dark:to-blue-500" />
               <h3 className="mt-4 text-xl font-semibold text-cyan-700 dark:text-cyan-100">Account details ready</h3>
               <p className="mt-2 text-sm text-slate-600 dark:text-zinc-300">
                 {invitationToken ? "Your invited account is ready to activate." : "You are one tap away from activating your Partrix workspace."}
               </p>
             </div>
           ) : null}
-        </motion.div>
-      </AnimatePresence>
+      </div>
 
       <div className="flex gap-3">
         <button

@@ -167,7 +167,7 @@ body {
   outline-offset: 2px;
 }
 
-/* Lightweight entrance animations (replace framer-motion in the app shell). */
+/* Lightweight CSS animations used across the app (no animation library needed). */
 @keyframes partrix-rise {
   from { opacity: 0; transform: translateY(14px); }
   to { opacity: 1; transform: translateY(0); }
@@ -189,6 +189,16 @@ body {
   75% { transform: rotate(-8deg); }
 }
 
+@keyframes partrix-step-in {
+  from { opacity: 0; transform: translateX(18px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+
+@keyframes partrix-pop {
+  from { opacity: 0; transform: scale(0.8); }
+  to { opacity: 1; transform: scale(1); }
+}
+
 @keyframes partrix-sheet-up {
   from { transform: translateY(100%); }
   to { transform: translateY(0); }
@@ -199,13 +209,17 @@ body {
 .animate-grow-y { transform-origin: bottom; animation: partrix-grow-y 600ms ease-out both; }
 .animate-sway { animation: partrix-sway 4s ease-in-out infinite; }
 .animate-sheet-up { animation: partrix-sheet-up 220ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.animate-step-in { animation: partrix-step-in 200ms ease-out both; }
+.animate-pop { animation: partrix-pop 250ms ease-out both; }
 
 @media (prefers-reduced-motion: reduce) {
   .animate-rise,
   .animate-fade,
   .animate-grow-y,
   .animate-sway,
-  .animate-sheet-up {
+  .animate-sheet-up,
+  .animate-step-in,
+  .animate-pop {
     animation: none;
   }
 

@@ -6,7 +6,7 @@ import { Lock, Mail } from "lucide-react";
 import AuthInput from "@/components/auth/AuthInput";
 import AuthPrimaryButton from "@/components/auth/AuthPrimaryButton";
 
-export default function LoginForm({ initialError }: { initialError?: string }) {
+export default function LoginForm({ initialError, notice }: { initialError?: string; notice?: string }) {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(initialError ?? null);
 
@@ -21,8 +21,12 @@ export default function LoginForm({ initialError }: { initialError?: string }) {
       className="space-y-5"
     >
       {error ? (
-        <p className="rounded-xl border border-rose-300/35 bg-rose-500/10 px-4 py-3 text-sm text-rose-200">
+        <p role="alert" className="rounded-xl border border-rose-300/35 bg-rose-500/10 px-4 py-3 text-sm text-rose-700 dark:text-rose-200">
           {error}
+        </p>
+      ) : notice ? (
+        <p role="status" className="rounded-xl border border-emerald-300/40 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-800 dark:text-emerald-100">
+          {notice}
         </p>
       ) : null}
 
@@ -47,7 +51,7 @@ export default function LoginForm({ initialError }: { initialError?: string }) {
       />
 
       <div className="flex items-center justify-between gap-3 text-sm">
-        <label className="inline-flex items-center gap-2 text-zinc-300">
+        <label className="inline-flex items-center gap-2 text-slate-600 dark:text-zinc-300">
           <input
             type="checkbox"
             name="remember"
@@ -55,7 +59,7 @@ export default function LoginForm({ initialError }: { initialError?: string }) {
           />
           Remember me
         </label>
-        <Link href="/login" className="text-cyan-200 transition hover:text-cyan-100">
+        <Link href="/forgot-password" className="text-cyan-700 transition hover:text-cyan-900 dark:text-cyan-200 dark:hover:text-cyan-100">
           Forgot password?
         </Link>
       </div>
