@@ -36,6 +36,10 @@ export const settingsSchema = z.object({
     taxId: optionalTrimmedString,
     logoUrl: optionalUrl,
     logoData: optionalTrimmedString,
+    logoImageId: z.preprocess(
+      (value) => (typeof value === "string" && value.trim() === "" ? undefined : value),
+      z.string().uuid().optional(),
+    ),
   }),
   rental: z.object({
     defaultRentalTermDays: z

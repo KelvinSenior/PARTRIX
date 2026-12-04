@@ -10,6 +10,7 @@ vi.mock("@/services/settings", () => ({ getOrganizationSettings: vi.fn() }));
 vi.mock("@/services/audit", () => ({ logActivity: vi.fn() }));
 vi.mock("@/lib/permissions", () => ({ requirePermission: vi.fn() }));
 vi.mock("@/services/notification", () => ({ createNotification: vi.fn() }));
+vi.mock("@/services/images", () => ({ getStoredImage: vi.fn() }));
 
 import { generateInvoicePdfFromData, type InvoiceData } from "@/services/invoice";
 

@@ -90,6 +90,13 @@ export function formatDate(value: string | Date | null | undefined, settings?: P
   }
 }
 
+/** Browser-usable logo source: the stored image when present, else a legacy URL/data URL. */
+export function getLogoSrc(business?: Partial<SettingsDTO["business"]> | null) {
+  if (!business) return "";
+  if (business.logoImageId) return `/api/images/${business.logoImageId}`;
+  return business.logoData || business.logoUrl || "";
+}
+
 export function getBusinessIdentity(settings?: Partial<SettingsDTO> | null) {
   const business = (settings?.business ?? {}) as Partial<SettingsDTO["business"]>;
   const addressLines = [business.address, business.city, business.stateProvince, business.postalCode, business.country]
@@ -98,7 +105,7 @@ export function getBusinessIdentity(settings?: Partial<SettingsDTO> | null) {
 
   return {
     name: business.name || "Your business",
-    logo: business.logoData || business.logoUrl || "",
+    logo: getLogoSrc(business),
     addressLines,
     phone: business.phone || business.businessPhone || "",
     email: business.businessEmail || business.contactEmail || "",

@@ -7,6 +7,8 @@ import { requirePermission } from "@/lib/permissions";
 import { formatAmount, formatDate } from "@/lib/branding";
 import { createNotification } from "@/services/notification";
 import { sendEmail } from "@/lib/email";
+import { decodeImageDataUrl } from "@/lib/imageProcessing";
+import { getStoredImage } from "@/services/images";
 import { escapeHtml, escapeHtmlMultiline } from "@/lib/html";
 import { InvalidOperationError, NotFoundError } from "@/lib/domainErrors";
 import type { BookingDTO } from "@/types/booking";
@@ -20,6 +22,8 @@ export type InvoiceData = {
   settings: SettingsDTO;
   invoiceNumber: string;
   issuedAt: Date;
+  /** Uploaded logo bytes (StoredImage); legacy data-URL logos are read from settings. */
+  logoBytes?: Buffer | null;
 };
 
 const maxLogoBytes = 5 * 1024 * 1024;
@@ -29,13 +33,10 @@ function money(value: number, settings: SettingsDTO) {
   return formatAmount(value, settings);
 }
 
-async function preparePdfImage(settings: SettingsDTO): Promise<PdfImage | null> {
-  const source = settings.business.logoData || settings.business.logoUrl || "";
-  const match = /^data:image\/(?:png|jpe?g|svg\+xml);base64,([A-Za-z0-9+/=\r\n]+)$/i.exec(source);
-  if (!match) return null;
-
-  const input = Buffer.from(match[1], "base64");
-  if (input.length === 0 || input.length > maxLogoBytes) {
+async function preparePdfImage(data: Pick<InvoiceData, "settings" | "logoBytes">): Promise<PdfImage | null> {
+  const input = data.logoBytes ?? decodeImageDataUrl(data.settings.business.logoData || data.settings.business.logoUrl);
+  if (!input) return null;
+  if (input.length > maxLogoBytes) {
     throw new InvalidOperationError("The business logo is empty or exceeds the supported size.");
   }
 
@@ -220,7 +221,7 @@ function buildInvoicePages(data: InvoiceData, logo: PdfImage | null) {
 }
 
 export async function getInvoiceData(bookingId: string): Promise<InvoiceData | null> {
-  await requirePermission("finance:read");
+  const user = await requirePermission("finance:read");
   const [booking, settings, payments] = await Promise.all([
     getBooking(bookingId),
     getOrganizationSettings(),
@@ -229,9 +230,14 @@ export async function getInvoiceData(bookingId: string): Promise<InvoiceData | n
 
   if (!booking) return null;
 
+  const logo = settings.business.logoImageId
+    ? await getStoredImage(user.organizationId!, settings.business.logoImageId)
+    : null;
+
   return {
     booking,
     settings,
+    logoBytes: logo ? Buffer.from(logo.bytes) : null,
     payments,
     invoiceNumber: buildInvoiceNumber(settings, booking),
     issuedAt: new Date(),
@@ -239,7 +245,7 @@ export async function getInvoiceData(bookingId: string): Promise<InvoiceData | n
 }
 
 export async function generateInvoicePdfFromData(data: InvoiceData) {
-  const logo = await preparePdfImage(data.settings);
+  const logo = await preparePdfImage(data);
   return buildPdf(buildInvoicePages(data, logo), logo);
 }
 

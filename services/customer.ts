@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/prisma";
-import { ConflictError, InvalidOperationError } from "@/lib/domainErrors";
+import { ConflictError, InvalidOperationError, NotFoundError } from "@/lib/domainErrors";
 import { requirePermission } from "@/lib/permissions";
 import { hasPermission } from "@/lib/rolePolicy";
 import type { CustomerPayload, CustomerDTO, CustomerDetailDTO, CustomerSearchParams } from "@/types/customer";
@@ -77,7 +77,7 @@ export async function updateCustomer(id: string, payload: CustomerPayload): Prom
   const user = await requirePermission("customers:write");
   const existing = await prisma.customer.findFirst({ where: { id, organizationId: user.organizationId! } });
   if (!existing) {
-    throw new InvalidOperationError("Customer not found in this workspace.");
+    throw new NotFoundError("Customer not found.");
   }
 
   const normalizedPayload = {

@@ -18,9 +18,9 @@
     "prisma:generate": "prisma generate",
     "prisma:migrate": "prisma migrate deploy",
     "prisma:migrate:dev": "prisma migrate dev",
-    "prisma:seed": "node prisma/seed.ts",
     "prisma:studio": "prisma studio",
-    "production:verify": "npm test && npm run type-check && npm run lint && npm run build"
+    "production:verify": "npm test && npm run type-check && npm run lint && npm run build",
+    "images:migrate": "node prisma/scripts/migrate-images.mts"
   },
   "dependencies": {
     "@prisma/adapter-pg": "^7.8.0",

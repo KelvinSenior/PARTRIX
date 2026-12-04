@@ -1,8 +1,9 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import Image from "next/image";
 import { Upload, X, Image as ImageIcon, Loader2 } from "lucide-react";
-import { currencyOptions, dateFormatOptions, defaultCurrencyConfig, timeZoneOptions } from "@/lib/branding";
+import { currencyOptions, dateFormatOptions, defaultCurrencyConfig, getLogoSrc, timeZoneOptions } from "@/lib/branding";
 import type { SettingsDTO } from "@/types/settings";
 
 const inputClass = "w-full rounded-2xl border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900 outline-none transition focus:border-cyan-500 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100";
@@ -32,6 +33,8 @@ export default function BusinessIdentityForm({
     return currencyOptions.filter((option) => `${option.name} ${option.isoCode} ${option.symbol}`.toLowerCase().includes(value));
   }, [query]);
 
+  const logoSrc = getLogoSrc(settings.business);
+
   async function handleLogoUpload(event: React.ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
     if (!file) return;
@@ -51,8 +54,9 @@ export default function BusinessIdentityForm({
         ...settings,
         business: {
           ...settings.business,
-          logoData: body.logoUrl,
-          logoUrl: body.logoUrl,
+          logoImageId: body.logoImageId,
+          logoData: "",
+          logoUrl: "",
         },
       } as SettingsDTO;
       onChange(next);
@@ -75,6 +79,7 @@ export default function BusinessIdentityForm({
         ...settings,
         business: {
           ...settings.business,
+          logoImageId: undefined,
           logoData: "",
           logoUrl: "",
         },
@@ -102,8 +107,8 @@ export default function BusinessIdentityForm({
       <div className="grid gap-6 lg:grid-cols-[280px_minmax(0,1fr)]">
         <div className="rounded-3xl border border-slate-200/70 bg-slate-50 p-4 dark:border-zinc-800 dark:bg-zinc-900/70">
           <div className="flex h-40 items-center justify-center rounded-2xl border border-dashed border-slate-300 bg-white/80 dark:border-zinc-700 dark:bg-zinc-950/80">
-            {settings.business.logoData || settings.business.logoUrl ? (
-              <img src={settings.business.logoData || settings.business.logoUrl} alt="Business logo preview" className="h-full w-full rounded-2xl object-contain p-2" />
+            {logoSrc ? (
+              <span className="relative block h-full w-full"><Image src={logoSrc} alt="Business logo preview" fill unoptimized sizes="280px" className="rounded-2xl object-contain p-2" /></span>
             ) : (
               <div className="text-center text-sm text-slate-500 dark:text-zinc-400">
                 <ImageIcon className="mx-auto mb-2 h-8 w-8" />
@@ -115,9 +120,9 @@ export default function BusinessIdentityForm({
             <label className="flex cursor-pointer items-center justify-center gap-2 rounded-2xl border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-800 transition hover:bg-slate-100 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100 dark:hover:bg-zinc-900">
               {uploading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}
               {uploading ? "Uploading..." : "Upload logo"}
-              <input type="file" accept="image/png,image/jpeg,image/jpg,image/svg+xml" className="sr-only" onChange={handleLogoUpload} />
+              <input type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" className="sr-only" onChange={handleLogoUpload} />
             </label>
-            <button type="button" onClick={removeLogo} disabled={!settings.business.logoData && !settings.business.logoUrl} className="flex w-full items-center justify-center gap-2 rounded-2xl border border-rose-300 px-3 py-2 text-sm font-semibold text-rose-700 transition hover:bg-rose-50 disabled:cursor-not-allowed disabled:opacity-60 dark:border-rose-400/30 dark:text-rose-200 dark:hover:bg-rose-400/10">
+            <button type="button" onClick={removeLogo} disabled={!logoSrc} className="flex w-full items-center justify-center gap-2 rounded-2xl border border-rose-300 px-3 py-2 text-sm font-semibold text-rose-700 transition hover:bg-rose-50 disabled:cursor-not-allowed disabled:opacity-60 dark:border-rose-400/30 dark:text-rose-200 dark:hover:bg-rose-400/10">
               <X className="h-4 w-4" /> Remove logo
             </button>
           </div>
@@ -178,8 +183,8 @@ export default function BusinessIdentityForm({
                   <p className="mt-2 text-lg font-semibold text-slate-900 dark:text-white">{settings.business.name || "Your business"}</p>
                   <p className="mt-1 text-sm text-slate-600 dark:text-zinc-400">{[settings.business.address, settings.business.city, settings.business.country].filter(Boolean).join(", ") || "Your address"}</p>
                 </div>
-                {settings.business.logoData || settings.business.logoUrl ? (
-                  <img src={settings.business.logoData || settings.business.logoUrl} alt="Preview logo" className="h-16 w-16 rounded-2xl object-contain" />
+                {logoSrc ? (
+                  <Image src={logoSrc} alt="Preview logo" width={64} height={64} unoptimized className="h-16 w-16 rounded-2xl object-contain" />
                 ) : null}
               </div>
             </div>

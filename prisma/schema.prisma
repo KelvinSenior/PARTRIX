@@ -28,6 +28,7 @@ model Organization {
   damageReports  DamageReport[]
   activityLogs   ActivityLog[]
   notifications   Notification[]
+  storedImages   StoredImage[]
   createdAt      DateTime        @default(now())
   updatedAt      DateTime        @updatedAt
 
@@ -328,6 +329,23 @@ model OrganizationInvitation {
   @@index([organizationId, revokedAt, acceptedAt])
 }
 
+/// Compressed image bytes (inventory photos, workspace logos) served from /api/images/{id}.
+/// Rows are immutable: a new upload always creates a new id, so responses cache forever.
+model StoredImage {
+  id             String          @id @default(uuid()) @db.Uuid
+  organization   Organization    @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  organizationId String          @db.Uuid
+  kind           StoredImageKind
+  mimeType       String
+  bytes          Bytes
+  width          Int
+  height         Int
+  byteSize       Int
+  createdAt      DateTime        @default(now())
+
+  @@index([organizationId])
+}
+
 /// Fixed-window counters for rate limiting across serverless instances.
 model RateLimitBucket {
   key     String   @id
@@ -335,6 +353,11 @@ model RateLimitBucket {
   resetAt DateTime
 
   @@index([resetAt])
+}
+
+enum StoredImageKind {
+  INVENTORY
+  LOGO
 }
 
 enum UserRole {

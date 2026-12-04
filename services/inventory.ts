@@ -1,5 +1,6 @@
 import type { InventoryItem, Prisma } from "@/app/generated/prisma";
-import { InvalidOperationError } from "@/lib/domainErrors";
+import { InvalidOperationError, NotFoundError } from "@/lib/domainErrors";
+import { deleteStoredImageByUrl } from "@/services/images";
 import { prisma } from "@/lib/prisma";
 import { requirePermission } from "@/lib/permissions";
 import { createNotification } from "@/services/notification";
@@ -351,7 +352,7 @@ export async function updateInventoryItem(
   const user = await requirePermission("inventory:write");
   const existing = await prisma.inventoryItem.findFirst({ where: { id, organizationId: user.organizationId! } });
   if (!existing) {
-    throw new InvalidOperationError("Inventory item not found in this workspace.");
+    throw new NotFoundError("Inventory item was not found.");
   }
 
   const settings = await getOrganizationSettings();
@@ -359,6 +360,9 @@ export async function updateInventoryItem(
     where: { id, organizationId: user.organizationId! },
     data: toPrismaData(data),
   });
+  if (existing.imageUrl && existing.imageUrl !== item.imageUrl) {
+    await deleteStoredImageByUrl(user.organizationId!, existing.imageUrl);
+  }
   const now = new Date();
   const serialized = await serializeWithAvailability(
     item,
@@ -395,4 +399,5 @@ export async function deleteInventoryItem(id: string) {
   }
 
   await prisma.inventoryItem.deleteMany({ where: { id, organizationId: user.organizationId! } });
+  await deleteStoredImageByUrl(user.organizationId!, existing.imageUrl);
 }

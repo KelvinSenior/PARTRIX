@@ -17,7 +17,12 @@ const optionalText = (max: number) =>
     .nullable()
     .transform((value) => value || null);
 
-const optionalImageUrl = optionalText(5_000_000);
+// Images are uploaded through /api/inventory/upload; only those URLs (plus legacy https links,
+// /uploads/* paths and data URLs created before images moved to StoredImage) are accepted.
+const optionalImageUrl = optionalText(5_000_000).refine(
+  (value) => value === null || /^\/api\/images\/[0-9a-f-]{36}$/i.test(value) || value.startsWith("/uploads/") || value.startsWith("https://") || value.startsWith("data:image/"),
+  "Upload the image instead of pasting a link.",
+);
 const dateOnly = z
   .string()
   .regex(/^\d{4}-\d{2}-\d{2}$/)

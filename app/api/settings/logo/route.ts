@@ -1,74 +1,84 @@
 import { NextResponse } from "next/server";
 import { getAuthenticatedUser } from "@/lib/apiAuth";
-import { apiError } from "@/lib/apiErrors";
-import { requireOrganizationContext } from "@/lib/tenant";
+import { apiError, apiErrorFromException } from "@/lib/apiErrors";
 import { prisma } from "@/lib/prisma";
 import { hasPermission } from "@/lib/rolePolicy";
+import { acceptedUploadTypes, maxUploadBytes } from "@/lib/imageProcessing";
+import { consumeRateLimit, rateLimitPolicies, rateLimitResponse } from "@/lib/rateLimiter";
+import { deleteStoredImageByUrl, storedImageUrl, storeImage } from "@/services/images";
 
-const allowedTypes = new Set(["image/png", "image/jpeg", "image/jpg", "image/svg+xml"]);
-const maxSizeBytes = 5 * 1024 * 1024;
+export const runtime = "nodejs";
+
+type JsonRecord = Record<string, unknown>;
+
+async function readBusinessSettings(organizationId: string) {
+  const existing = await prisma.organization.findUnique({ where: { id: organizationId }, select: { settings: true } });
+  const settings = (existing?.settings as JsonRecord | null) ?? {};
+  const business = (settings.business as JsonRecord | null) ?? {};
+  return { settings, business };
+}
+
+async function requireLogoManager() {
+  const user = await getAuthenticatedUser();
+  if (!user?.organizationId) return { error: apiError("Authentication required.", 401) } as const;
+  if (!hasPermission(user.role, "settings:manage")) {
+    return { error: apiError("You do not have permission to manage workspace settings.", 403) } as const;
+  }
+  return { user: { ...user, organizationId: user.organizationId } } as const;
+}
 
 export async function POST(request: Request) {
-  const user = await getAuthenticatedUser();
-  if (!user) return apiError("Authentication required.", 401);
-  if (!hasPermission(user.role, "settings:manage")) return apiError("You do not have permission to manage workspace settings.", 403);
+  const auth = await requireLogoManager();
+  if ("error" in auth) return auth.error;
+  const { user } = auth;
 
-  const org = await requireOrganizationContext();
-  const existing = await prisma.organization.findUnique({ where: { id: org.organizationId! }, select: { settings: true } });
-  const settings = (existing?.settings as Record<string, unknown> | null) ?? {};
-  const business = (settings.business as Record<string, unknown> | null) ?? {};
-  const formData = await request.formData();
-  const file = formData.get("file");
+  const rateLimit = await consumeRateLimit(`upload:user:${user.id}`, rateLimitPolicies.uploadPerUser);
+  if (!rateLimit.allowed) return rateLimitResponse(rateLimit, "Too many uploads. Please try again later.");
 
-  if (!(file instanceof File)) {
-    return apiError("No file was uploaded.", 400);
+  const formData = await request.formData().catch(() => null);
+  const file = formData?.get("file");
+  if (!(file instanceof File)) return apiError("No file was uploaded.", 400);
+  if (!acceptedUploadTypes.LOGO.has(file.type)) return apiError("Upload a PNG, JPG, WEBP or SVG image.", 400);
+  if (file.size > maxUploadBytes) return apiError("The image must be 10 MB or smaller.", 400);
+
+  try {
+    const stored = await storeImage(user.organizationId, "LOGO", Buffer.from(await file.arrayBuffer()));
+    const { settings, business } = await readBusinessSettings(user.organizationId);
+    const previousId = typeof business.logoImageId === "string" ? business.logoImageId : null;
+
+    await prisma.organization.update({
+      where: { id: user.organizationId },
+      data: {
+        settings: { ...settings, business: { ...business, logoImageId: stored.id, logoData: "", logoUrl: "" } } as never,
+      },
+    });
+    if (previousId) await deleteStoredImageByUrl(user.organizationId, storedImageUrl(previousId));
+
+    return NextResponse.json({ success: true, logoImageId: stored.id, logoUrl: stored.url });
+  } catch (error) {
+    return apiErrorFromException(error, "The logo could not be saved.");
   }
-
-  if (!allowedTypes.has(file.type)) {
-    return apiError("Only PNG, JPG, JPEG, and SVG images are supported.", 400);
-  }
-
-  if (file.size > maxSizeBytes) {
-    return apiError("The image must be 5 MB or smaller.", 400);
-  }
-
-  const bytes = Buffer.from(await file.arrayBuffer());
-  const base64 = bytes.toString("base64");
-  const dataUrl = `data:${file.type};base64,${base64}`;
-
-  await prisma.organization.update({
-    where: { id: org.organizationId! },
-    data: {
-      settings: { ...settings, business: { ...business, logoData: dataUrl, logoUrl: "" } } as any,
-    },
-  });
-
-  return NextResponse.json({ logoUrl: dataUrl, success: true });
 }
 
 export async function DELETE() {
-  const user = await getAuthenticatedUser();
-  if (!user) return apiError("Authentication required.", 401);
-  if (!hasPermission(user.role, "settings:manage")) return apiError("You do not have permission to manage workspace settings.", 403);
+  const auth = await requireLogoManager();
+  if ("error" in auth) return auth.error;
+  const { user } = auth;
 
-  const org = await requireOrganizationContext();
-  const existing = await prisma.organization.findUnique({ where: { id: org.organizationId! }, select: { settings: true } });
-  const settings = (existing?.settings as Record<string, unknown> | null) ?? {};
-  const business = (settings.business as Record<string, unknown> | null) ?? {};
+  try {
+    const { settings, business } = await readBusinessSettings(user.organizationId);
+    const previousId = typeof business.logoImageId === "string" ? business.logoImageId : null;
 
-  await prisma.organization.update({
-    where: { id: org.organizationId! },
-    data: {
-      settings: {
-        ...settings,
-        business: {
-          ...business,
-          logoData: null,
-          logoUrl: "",
-        },
-      } as any,
-    },
-  });
+    await prisma.organization.update({
+      where: { id: user.organizationId },
+      data: {
+        settings: { ...settings, business: { ...business, logoImageId: null, logoData: "", logoUrl: "" } } as never,
+      },
+    });
+    if (previousId) await deleteStoredImageByUrl(user.organizationId, storedImageUrl(previousId));
 
-  return NextResponse.json({ success: true });
+    return NextResponse.json({ success: true });
+  } catch (error) {
+    return apiErrorFromException(error, "The logo could not be removed.");
+  }
 }

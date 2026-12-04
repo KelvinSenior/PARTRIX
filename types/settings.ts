@@ -21,7 +21,10 @@ export interface SettingsPayload {
     website?: string;
     taxId?: string;
     logoUrl?: string;
+    /** Legacy base64 logo; migrated to a StoredImage on first read. */
     logoData?: string;
+    /** StoredImage id of the uploaded logo (served from /api/images/{id}). */
+    logoImageId?: string;
   };
   rental: {
     defaultRentalTermDays: number;
