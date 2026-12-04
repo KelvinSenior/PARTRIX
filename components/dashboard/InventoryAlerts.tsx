@@ -1,7 +1,5 @@
-"use client";
-
 import Link from "next/link";
-import type { InventoryItemDTO } from "@/types/inventory";
+import type { DashboardStockAlert } from "@/services/dashboard";
 import { appCard, appCardInner, appEyebrow, appTitle } from "@/lib/appStyles";
 
 function getSeverityClass(available: number, minimum: number) {
@@ -16,8 +14,8 @@ function getSeverityLabel(available: number, minimum: number) {
   return "Reorder soon";
 }
 
-export default function InventoryAlerts({ items }: { items: InventoryItemDTO[] }) {
-  const alerts = items.filter((item) => item.periodAvailableQuantity <= item.minimumThreshold).slice(0, 6);
+export default function InventoryAlerts({ items, total }: { items: DashboardStockAlert[]; total?: number }) {
+  const alerts = items;
 
   return (
     <div id="inventory" className={appCard}>
@@ -27,7 +25,7 @@ export default function InventoryAlerts({ items }: { items: InventoryItemDTO[] }
           <h2 className={`${appTitle} mt-2 text-xl`}>Stock health</h2>
         </div>
         <span className="rounded-full border border-rose-300/80 bg-rose-50 px-3 py-1 text-xs font-semibold text-rose-700 dark:border-rose-400/20 dark:bg-rose-400/10 dark:text-rose-200">
-          {alerts.length} low
+          {total ?? alerts.length} low
         </span>
       </div>
 

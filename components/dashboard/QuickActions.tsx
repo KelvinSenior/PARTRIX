@@ -1,7 +1,4 @@
-"use client";
-
 import Link from "next/link";
-import { motion } from "framer-motion";
 import { CalendarPlus, PackagePlus, Receipt } from "lucide-react";
 import { appCard, appEyebrow, appTitle } from "@/lib/appStyles";
 
@@ -39,10 +36,10 @@ export default function QuickActions() {
         {actions.map((action) => {
           const Icon = action.icon;
           return (
-            <motion.div key={action.label} whileHover={{ y: -2 }} whileTap={{ scale: 0.99 }}>
-              <Link
+            <Link
+                key={action.label}
                 href={action.href}
-                className={`flex items-center gap-3 rounded-2xl bg-gradient-to-r ${action.tone} px-4 py-3.5 text-white shadow-lg`}
+                className={`flex items-center gap-3 rounded-2xl bg-gradient-to-r ${action.tone} px-4 py-3.5 text-white shadow-lg transition-transform duration-150 hover:-translate-y-0.5 active:scale-[0.99]`}
               >
                 <span className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-white/15">
                   <Icon className="h-4 w-4" aria-hidden />
@@ -52,7 +49,6 @@ export default function QuickActions() {
                   <span className="block text-xs text-white/80">{action.description}</span>
                 </span>
               </Link>
-            </motion.div>
           );
         })}
       </div>

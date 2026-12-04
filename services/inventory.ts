@@ -1,5 +1,5 @@
 import type { InventoryItem, Prisma } from "@/app/generated/prisma";
-import { InvalidOperationError, NotFoundError } from "@/lib/domainErrors";
+import { NotFoundError } from "@/lib/domainErrors";
 import { deleteStoredImageByUrl } from "@/services/images";
 import { prisma } from "@/lib/prisma";
 import { requirePermission } from "@/lib/permissions";

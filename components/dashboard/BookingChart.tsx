@@ -1,32 +1,13 @@
-"use client";
-
-import { motion } from "framer-motion";
-import type { BookingDTO } from "@/types/booking";
 import { appCard, appEyebrow } from "@/lib/appStyles";
 
-function getBookingsPerDay(bookings: BookingDTO[]) {
-  const dayMap: Record<string, number> = {};
-  const days = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const weekdays = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
-  // Initialize all days
-  days.forEach(day => {
-    dayMap[day] = 0;
-  });
-
-  // Count bookings by day of week
-  bookings.forEach(booking => {
-    const date = new Date(booking.eventDate);
-    const dayName = days[date.getDay()];
-    dayMap[dayName]++;
-  });
-
-  return days.map(day => ({ label: day, value: dayMap[day] }));
-}
-
-export default function BookingChart({ bookings }: { bookings: BookingDTO[] }) {
-  const barsData = getBookingsPerDay(bookings);
-  const totalBookings = bookings.length;
-  const maxValue = Math.max(...barsData.map(b => b.value), 1);
+/**
+ * Bookings by event weekday. `weekdayCounts[0]` is Sunday.
+ * Rendered on the server; the bars animate with CSS only.
+ */
+export default function BookingChart({ weekdayCounts, totalBookings }: { weekdayCounts: number[]; totalBookings: number }) {
+  const maxValue = Math.max(...weekdayCounts, 1);
 
   return (
     <div className={appCard}>
@@ -39,19 +20,22 @@ export default function BookingChart({ bookings }: { bookings: BookingDTO[] }) {
       </div>
 
       <div className="mt-8 grid grid-cols-7 gap-2 sm:gap-4">
-        {barsData.map((bar) => (
-          <div key={bar.label} className="flex min-w-0 flex-col items-center gap-3">
-            <motion.div
-              initial={{ height: 0 }}
-              animate={{ height: `${(bar.value / Math.max(maxValue, 1)) * 100}%` }}
-              transition={{ duration: 0.6, ease: "easeOut" }}
-              className="inline-flex h-32 w-full max-w-[40px] items-end rounded-3xl bg-gradient-to-t from-[#0B1020] to-[#22D3EE]"
-            >
-              <span className="sr-only">{bar.value} bookings</span>
-            </motion.div>
-            <span className="text-xs font-semibold uppercase tracking-[0.2em] text-zinc-500">{bar.label}</span>
-          </div>
-        ))}
+        {weekdays.map((label, index) => {
+          const value = weekdayCounts[index] ?? 0;
+          return (
+            <div key={label} className="flex min-w-0 flex-col items-center gap-3">
+              <div className="flex h-32 w-full max-w-[40px] items-end" title={`${value} booking${value === 1 ? "" : "s"}`}>
+                <div
+                  className="animate-grow-y w-full rounded-3xl bg-gradient-to-t from-[#0B1020] to-[#22D3EE]"
+                  style={{ height: `${(value / maxValue) * 100}%` }}
+                >
+                  <span className="sr-only">{value} bookings on {label}</span>
+                </div>
+              </div>
+              <span className="text-xs font-semibold uppercase tracking-[0.2em] text-zinc-500">{label}</span>
+            </div>
+          );
+        })}
       </div>
     </div>
   );

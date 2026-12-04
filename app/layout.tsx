@@ -2,9 +2,7 @@ import type { Metadata } from "next";
 import "./globals.css";
 import AuthProvider from "@/components/AuthProvider";
 import UiProvider from "@/components/ui/UiProvider";
-import BottomNavWrapper from "@/components/dashboard/BottomNavWrapper";
 
-export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://partrix.app"),
@@ -77,7 +75,6 @@ export default function RootLayout({
         <AuthProvider>
           <UiProvider>
             <div className="flex-1 w-full px-4 md:px-6 lg:px-8">{children}</div>
-            <BottomNavWrapper />
           </UiProvider>
         </AuthProvider>
       </body>

@@ -431,6 +431,54 @@ export async function listBookings(opts?: {
   };
 }
 
+export type BookingOption = {
+  id: string;
+  bookingNumber: string;
+  eventDate: string;
+  customerId: string;
+  customerName: string;
+  address: string;
+};
+
+/** Lightweight active-booking list for pickers (e.g. scheduling a delivery). */
+export async function listBookingOptions(options: { needsDelivery?: boolean; search?: string } = {}): Promise<BookingOption[]> {
+  const user = await requirePermission("bookings:read");
+  const search = options.search?.trim();
+  const bookings = await prisma.booking.findMany({
+    where: {
+      organizationId: user.organizationId!,
+      status: { in: activeBookingStatuses },
+      ...(options.needsDelivery ? { delivery: null } : {}),
+      ...(search
+        ? {
+            OR: [
+              { bookingNumber: { contains: search, mode: "insensitive" } },
+              { customer: { firstName: { contains: search, mode: "insensitive" } } },
+              { customer: { lastName: { contains: search, mode: "insensitive" } } },
+            ],
+          }
+        : {}),
+    },
+    orderBy: { eventDate: "asc" },
+    take: 100,
+    select: {
+      id: true,
+      bookingNumber: true,
+      eventDate: true,
+      customer: { select: { id: true, firstName: true, lastName: true, address: true } },
+    },
+  });
+
+  return bookings.map((booking) => ({
+    id: booking.id,
+    bookingNumber: booking.bookingNumber,
+    eventDate: booking.eventDate.toISOString(),
+    customerId: booking.customer.id,
+    customerName: `${booking.customer.firstName} ${booking.customer.lastName}`.trim(),
+    address: booking.customer.address ?? "",
+  }));
+}
+
 export async function countActiveBookings() {
   const user = await requirePermission("bookings:read");
   return prisma.booking.count({

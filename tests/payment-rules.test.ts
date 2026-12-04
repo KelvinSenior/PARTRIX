@@ -10,7 +10,8 @@ const { prisma, tx, requirePermission, getOrganizationSettings } = vi.hoisted(()
   };
   const prisma = {
     $transaction: vi.fn(),
-    booking: { findMany: vi.fn() },
+    booking: { findMany: vi.fn(), groupBy: vi.fn() },
+    customer: { findMany: vi.fn() },
     payment: { findMany: vi.fn() },
     expense: { findMany: vi.fn() },
   };
@@ -111,9 +112,9 @@ describe("payment rules", () => {
   });
 
   it("excludes cancelled and no-show bookings from customer debts", async () => {
-    prisma.booking.findMany.mockResolvedValue([]);
+    prisma.booking.groupBy.mockResolvedValue([]);
     await getCustomerDebts();
-    expect(prisma.booking.findMany).toHaveBeenCalledWith(expect.objectContaining({
+    expect(prisma.booking.groupBy).toHaveBeenCalledWith(expect.objectContaining({
       where: expect.objectContaining({ status: { notIn: ["CANCELLED", "NO_SHOW"] } }),
     }));
   });

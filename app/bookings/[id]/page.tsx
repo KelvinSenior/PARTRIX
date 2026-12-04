@@ -1,7 +1,6 @@
 import { notFound, redirect } from "next/navigation";
+import { getCurrentTenantUser } from "@/lib/tenant";
 import Link from "next/link";
-import { getCurrentUserFromToken } from "@/services/auth";
-import { getAuthCookie } from "@/lib/cookies";
 import { getBooking } from "@/services/booking";
 import AppShell from "@/components/layout/AppShell";
 import BookingPaymentForm from "@/components/bookings/BookingPaymentForm";
@@ -29,7 +28,7 @@ const statusColors: Record<string, string> = {
 };
 
 export default async function BookingDetailPage({ params }: PageProps) {
-  const user = await getCurrentUserFromToken((await getAuthCookie()) ?? "");
+  const user = await getCurrentTenantUser();
 
   if (!user) {
     redirect("/login");

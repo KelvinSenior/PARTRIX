@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { getCurrentTenantUser } from "@/lib/tenant";
 import { redirect } from "next/navigation";
 import { Plus } from "lucide-react";
 import AppShell from "@/components/layout/AppShell";
@@ -6,12 +7,10 @@ import PageHeader from "@/components/layout/PageHeader";
 import { listDamageReports } from "@/services/damage";
 import DamageCard from "@/components/damage/DamageCard";
 import { EmptyState } from "@/components/ui";
-import { getCurrentUserFromToken } from "@/services/auth";
-import { getAuthCookie } from "@/lib/cookies";
 import { appBtnPrimary } from "@/lib/appStyles";
 
 export default async function DamagePage() {
-  const user = await getCurrentUserFromToken((await getAuthCookie()) ?? "");
+  const user = await getCurrentTenantUser();
   if (!user) redirect("/login");
 
   const items = await listDamageReports();

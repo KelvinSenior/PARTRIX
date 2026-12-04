@@ -1,12 +1,11 @@
 import { redirect } from "next/navigation";
+import { getCurrentTenantUser } from "@/lib/tenant";
 import AppShell from "@/components/layout/AppShell";
 import PageHeader from "@/components/layout/PageHeader";
 import NotificationCenter from "@/components/notifications/NotificationCenter";
-import { getAuthCookie } from "@/lib/cookies";
-import { getCurrentUserFromToken } from "@/services/auth";
 
 export default async function NotificationsPage() {
-  const user = await getCurrentUserFromToken((await getAuthCookie()) ?? "");
+  const user = await getCurrentTenantUser();
 
   if (!user) {
     redirect("/login");

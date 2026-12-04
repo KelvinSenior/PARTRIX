@@ -1,6 +1,5 @@
 import { redirect } from "next/navigation";
-import { getCurrentUserFromToken } from "@/services/auth";
-import { getAuthCookie } from "@/lib/cookies";
+import { getCurrentTenantUser } from "@/lib/tenant";
 import AppShell from "@/components/layout/AppShell";
 import PageHeader from "@/components/layout/PageHeader";
 import { getOrganizationSettings } from "@/services/settings";
@@ -14,7 +13,7 @@ import AuditLogPanel from "@/components/settings/AuditLogPanel";
 import { hasPermission } from "@/lib/rolePolicy";
 
 export default async function SettingsPage() {
-  const user = await getCurrentUserFromToken((await getAuthCookie()) ?? "");
+  const user = await getCurrentTenantUser();
 
   if (!user) {
     redirect("/login");

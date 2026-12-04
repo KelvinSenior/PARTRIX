@@ -6,6 +6,7 @@ import { appInput, appBtnPrimary } from "@/lib/appStyles";
 interface BookingOption {
   id: string;
   bookingNumber: string;
+  eventDate: string;
   customerId: string;
   customerName: string;
   address: string;
@@ -41,22 +42,20 @@ export default function DeliveryForm({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const [bookingsLoading, setBookingsLoading] = useState(true);
+
   useEffect(() => {
-    fetch("/api/bookings")
-      .then((r) => r.json())
-      .then((data) => {
-        const list = (data.bookings ?? [])
-          .filter((b: any) => ["PENDING", "CONFIRMED", "IN_PROGRESS"].includes(b.status))
-          .map((b: any) => ({
-            id: b.id,
-            bookingNumber: b.bookingNumber,
-            customerId: b.customer.id,
-            customerName: `${b.customer.firstName} ${b.customer.lastName}`,
-            address: b.customer.address ?? "",
-          }));
-        setBookings(list);
+    const controller = new AbortController();
+    fetch("/api/bookings?view=options&needsDelivery=1", { signal: controller.signal })
+      .then((r) => (r.ok ? r.json() : { bookings: [] }))
+      .then((data) => setBookings(data.bookings ?? []))
+      .catch(() => {
+        if (!controller.signal.aborted) setBookings([]);
       })
-      .catch(() => setBookings([]));
+      .finally(() => {
+        if (!controller.signal.aborted) setBookingsLoading(false);
+      });
+    return () => controller.abort();
   }, []);
 
   function handleBookingChange(bookingId: string) {
@@ -99,16 +98,16 @@ export default function DeliveryForm({
           onChange={(e) => handleBookingChange(e.target.value)}
           className={appInput}
         >
-          <option value="">Select a booking…</option>
+          <option value="">{bookingsLoading ? "Loading bookings…" : "Select a booking…"}</option>
           {bookings.map((b) => (
             <option key={b.id} value={b.id}>
-              {b.bookingNumber} — {b.customerName}
+              {b.bookingNumber} — {b.customerName} · {new Date(b.eventDate).toLocaleDateString()}
             </option>
           ))}
         </select>
-        {bookings.length === 0 && (
+        {!bookingsLoading && bookings.length === 0 && (
           <p className="mt-1.5 text-xs text-zinc-500">
-            No active bookings found. Create a booking first.
+            No active bookings without a delivery. Create a booking first.
           </p>
         )}
       </div>

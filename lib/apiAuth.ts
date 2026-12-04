@@ -1,8 +1,6 @@
-import { getAuthCookie } from "@/lib/cookies";
-import { getCurrentUserFromToken } from "@/services/auth";
+import { getCurrentTenantUser } from "@/lib/tenant";
 
+/** The signed-in user for an API route, or null. Shares the per-request cache. */
 export async function getAuthenticatedUser() {
-  const token = await getAuthCookie();
-  return token ? getCurrentUserFromToken(token) : null;
+  return getCurrentTenantUser();
 }
-

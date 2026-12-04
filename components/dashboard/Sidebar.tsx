@@ -2,8 +2,8 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { motion } from "framer-motion";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { subscribeToMediaQuery, useVisibleInterval } from "@/hooks/useVisibleInterval";
 import { isNavActive } from "@/lib/navConfig";
 import PartrixLogo from "@/components/brand/PartrixLogo";
 import type { UserRole } from "@/types/auth";
@@ -21,33 +21,26 @@ export default function Sidebar({ role }: { role: UserRole }) {
   const [alerts, setAlerts] = useState<LiveAlertCounts | null>(null);
   const [alertError, setAlertError] = useState(false);
 
-  useEffect(() => {
-    let active = true;
+  // The sidebar is only shown on desktop; don't poll on phones where it is hidden.
+  const [isDesktop, setIsDesktop] = useState(false);
+  useEffect(() => subscribeToMediaQuery("(min-width: 1024px)", setIsDesktop), []);
 
-    async function loadAlerts() {
-      try {
-        const response = await fetch("/api/dashboard/live-alerts", { cache: "no-store" });
-        const result = await response.json();
-        if (!response.ok || !result?.alerts) {
-          throw new Error(result?.message ?? "Live alerts request failed.");
-        }
-        if (active) {
-          setAlerts(result.alerts);
-          setAlertError(false);
-        }
-      } catch (error) {
-        console.error("[DASHBOARD] Failed to refresh live alerts:", error);
-        if (active) setAlertError(true);
+  const loadAlerts = useCallback(async () => {
+    try {
+      const response = await fetch("/api/dashboard/live-alerts", { cache: "no-store" });
+      const result = await response.json();
+      if (!response.ok || !result?.alerts) {
+        throw new Error(result?.message ?? "Live alerts request failed.");
       }
+      setAlerts(result.alerts);
+      setAlertError(false);
+    } catch (error) {
+      console.error("[DASHBOARD] Failed to refresh live alerts:", error);
+      setAlertError(true);
     }
-
-    void loadAlerts();
-    const timer = window.setInterval(() => void loadAlerts(), 30_000);
-    return () => {
-      active = false;
-      window.clearInterval(timer);
-    };
   }, []);
+
+  useVisibleInterval(loadAlerts, 60_000, isDesktop);
 
   return (
     <aside className="hidden w-full shrink-0 flex-col overflow-hidden rounded-[30px] border border-slate-300/90 bg-slate-50/95 p-3 shadow-[0_0_0_1px_rgba(15,23,42,0.06),0_24px_70px_rgba(15,23,42,0.14)] lg:flex lg:sticky lg:top-6 lg:h-[calc(100dvh-3rem)] lg:min-h-0 dark:border-cyan-200/10 dark:bg-[#060b1a]/95">
@@ -57,13 +50,9 @@ export default function Sidebar({ role }: { role: UserRole }) {
             <p className="text-xs font-semibold uppercase tracking-[0.28em] text-cyan-800 dark:text-cyan-200/75">Partrix</p>
             <h2 className="mt-2 text-lg font-semibold text-slate-900 dark:text-white">Operations</h2>
           </div>
-          <motion.div
-            animate={{ rotate: [0, 8, -8, 0] }}
-            transition={{ duration: 4, repeat: Infinity, ease: "easeInOut" }}
-            className="inline-flex"
-          >
+          <div className="animate-sway inline-flex">
             <PartrixLogo size={44} showWordmark={false} />
-          </motion.div>
+          </div>
         </div>
 
         <nav className="mt-1 flex flex-1 flex-col gap-1.5 overflow-y-auto rounded-2xl border border-slate-200/80 bg-slate-50/90 p-2 shadow-inner dark:border-white/10 dark:bg-white/[0.04]" aria-label="Sidebar">
@@ -120,7 +109,7 @@ export default function Sidebar({ role }: { role: UserRole }) {
                   {alerts.deliveriesToday}
                 </span>
               </Link>
-              <p className="px-2 pt-1 text-[10px] text-slate-500 dark:text-zinc-500">Refreshes every 30 seconds</p>
+              <p className="px-2 pt-1 text-[10px] text-slate-500 dark:text-zinc-500">Refreshes every minute</p>
             </div>
           )}
         </div>

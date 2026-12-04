@@ -1,7 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
+import { useVisibleInterval } from "@/hooks/useVisibleInterval";
+import { NOTIFICATIONS_UNREAD_EVENT } from "@/lib/appEvents";
 import { Bell, CheckCheck } from "lucide-react";
 import { toast } from "react-hot-toast";
 import type { NotificationDTO } from "@/types/notification";
@@ -34,6 +36,7 @@ export default function NotificationBell() {
     const nextNotifications = data.notifications ?? [];
     setNotifications(nextNotifications);
     setUnreadCount(data.unreadCount ?? 0);
+    window.dispatchEvent(new CustomEvent(NOTIFICATIONS_UNREAD_EVENT, { detail: data.unreadCount ?? 0 }));
 
     const newest = nextNotifications[0];
     if (newest && initialized.current && newest.id !== seenLatestId.current && importantPriorities.has(newest.priority)) {
@@ -46,11 +49,7 @@ export default function NotificationBell() {
     initialized.current = true;
   }
 
-  useEffect(() => {
-    loadNotifications();
-    const timer = window.setInterval(loadNotifications, 30000);
-    return () => window.clearInterval(timer);
-  }, []);
+  useVisibleInterval(loadNotifications, 60_000);
 
   const badge = useMemo(() => (unreadCount > 99 ? "99+" : String(unreadCount)), [unreadCount]);
 

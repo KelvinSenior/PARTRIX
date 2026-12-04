@@ -1,12 +1,11 @@
 import { redirect } from "next/navigation";
+import { getCurrentTenantUser } from "@/lib/tenant";
 import AppShell from "@/components/layout/AppShell";
 import PageHeader from "@/components/layout/PageHeader";
 import AddDeliveryForm from "@/components/delivery/AddDeliveryForm";
-import { getCurrentUserFromToken } from "@/services/auth";
-import { getAuthCookie } from "@/lib/cookies";
 
 export default async function AddDeliveryPage() {
-  const user = await getCurrentUserFromToken((await getAuthCookie()) ?? "");
+  const user = await getCurrentTenantUser();
   if (!user) redirect("/login");
 
   return (

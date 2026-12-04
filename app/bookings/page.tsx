@@ -1,10 +1,9 @@
 import { redirect } from "next/navigation";
+import { getCurrentTenantUser } from "@/lib/tenant";
 import BookingForm from "@/components/bookings/BookingForm";
 import BookingTable from "@/components/bookings/BookingTable";
 import AppShell from "@/components/layout/AppShell";
 import PageHeader from "@/components/layout/PageHeader";
-import { getCurrentUserFromToken } from "@/services/auth";
-import { getAuthCookie } from "@/lib/cookies";
 import { listBookings } from "@/services/booking";
 import { getOrganizationSettings } from "@/services/settings";
 import { appCard } from "@/lib/appStyles";
@@ -14,7 +13,7 @@ export default async function BookingsPage({
 }: {
   searchParams?: Promise<{ q?: string; status?: string }>;
 }) {
-  const user = await getCurrentUserFromToken((await getAuthCookie()) ?? "");
+  const user = await getCurrentTenantUser();
 
   if (!user) {
     redirect("/login");
@@ -35,7 +34,7 @@ export default async function BookingsPage({
         description="Create and manage rental bookings with availability checks, fees, and returns."
       />
 
-      <div className={appCard}>
+      <div id="new-booking" className={`${appCard} scroll-mt-24`}>
         <BookingForm settings={settings} />
       </div>
 

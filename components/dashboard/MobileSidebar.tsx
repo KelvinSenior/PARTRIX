@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { AnimatePresence, motion } from "framer-motion";
+import { useEffect } from "react";
 import { X } from "lucide-react";
 import { getNavItemsForRole, isNavActive } from "@/lib/navConfig";
 import type { UserRole } from "@/types/auth";
@@ -11,25 +11,31 @@ export default function MobileSidebar({ open, onClose, role }: { open: boolean; 
   const pathname = usePathname() || "/";
   const navItems = getNavItemsForRole(role);
 
+  useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") onClose();
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [open, onClose]);
+
+  // Kept mounted so the slide-out animation can play; hidden from assistive tech when closed.
   return (
-    <AnimatePresence>
-      {open ? (
-        <div className="fixed inset-0 z-120 lg:hidden">
-          <motion.button
+        <div className={`fixed inset-0 z-120 lg:hidden ${open ? "" : "pointer-events-none"}`} aria-hidden={!open}>
+          <button
             type="button"
             aria-label="Close menu overlay"
-            className="absolute inset-0 bg-slate-950/80 backdrop-blur-xl"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
+            tabIndex={open ? 0 : -1}
+            className={`absolute inset-0 bg-slate-950/80 backdrop-blur-xl transition-opacity duration-200 ${open ? "opacity-100" : "opacity-0"}`}
             onClick={onClose}
           />
-          <motion.aside
-            initial={{ x: "100%" }}
-            animate={{ x: 0 }}
-            exit={{ x: "100%" }}
-            transition={{ type: "spring", damping: 28, stiffness: 320 }}
-            className="fixed right-0 top-0 z-130 flex h-screen w-[min(100%,288px)] max-w-[88vw] flex-col overflow-hidden border-l border-slate-300/80 bg-white/98 p-4 shadow-[0_24px_90px_rgba(15,23,42,0.28)] backdrop-blur-xl dark:border-white/10 dark:bg-[#060b1a]/95 dark:shadow-[0_20px_80px_rgba(2,8,23,0.85)] sm:w-[min(100%,320px)]"
+          <aside
+            role="dialog"
+            aria-modal="true"
+            aria-label="Navigation"
+            inert={!open}
+            className={`transition-transform duration-300 ease-[cubic-bezier(0.2,0.8,0.2,1)] ${open ? "translate-x-0" : "translate-x-full"} fixed right-0 top-0 z-130 flex h-screen w-[min(100%,288px)] max-w-[88vw] flex-col overflow-hidden border-l border-slate-300/80 bg-white/98 p-4 shadow-[0_24px_90px_rgba(15,23,42,0.28)] backdrop-blur-xl dark:border-white/10 dark:bg-[#060b1a]/95 dark:shadow-[0_20px_80px_rgba(2,8,23,0.85)] sm:w-[min(100%,320px)]`}
           >
             <div className="mb-6 rounded-2xl border border-slate-200 bg-white/90 p-4 shadow-sm dark:border-cyan-400/15 dark:bg-cyan-400/10 dark:shadow-none">
               <div className="flex items-center justify-between gap-3">
@@ -69,9 +75,7 @@ export default function MobileSidebar({ open, onClose, role }: { open: boolean; 
                 );
               })}
             </nav>
-          </motion.aside>
+          </aside>
         </div>
-      ) : null}
-    </AnimatePresence>
   );
 }

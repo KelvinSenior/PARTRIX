@@ -1,17 +1,16 @@
 import Link from "next/link";
+import { getCurrentTenantUser } from "@/lib/tenant";
 import AppShell from "@/components/layout/AppShell";
 import PageHeader from "@/components/layout/PageHeader";
 import DeliveryCard from "@/components/delivery/DeliveryCard";
 import { listDeliveries } from "@/services/delivery";
-import { getCurrentUserFromToken } from "@/services/auth";
-import { getAuthCookie } from "@/lib/cookies";
 import { redirect } from "next/navigation";
 import { appBtnPrimary } from "@/lib/appStyles";
 import { Plus } from "lucide-react";
 import { EmptyState } from "@/components/ui";
 
 export default async function DeliveriesPage() {
-  const user = await getCurrentUserFromToken((await getAuthCookie()) ?? "");
+  const user = await getCurrentTenantUser();
   if (!user) redirect("/login");
   const deliveries = await listDeliveries();
 

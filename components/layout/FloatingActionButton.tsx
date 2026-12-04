@@ -2,7 +2,6 @@
 
 import Link from "next/link";
 import { Plus } from "lucide-react";
-import { motion } from "framer-motion";
 import { INVENTORY_ADD_EVENT } from "@/lib/appEvents";
 
 type FloatingActionButtonProps = {
@@ -11,26 +10,23 @@ type FloatingActionButtonProps = {
   action?: "add-inventory";
 };
 
+/** Desktop floating action button (phones use the "+" in the bottom nav). */
 export default function FloatingActionButton({
-  href = "/bookings",
+  href = "/bookings#new-booking",
   label = "New booking",
   action,
 }: FloatingActionButtonProps) {
   const content = (
     <>
       <Plus className="h-5 w-5" aria-hidden />
-      <span className="hidden xs:inline sm:inline">{label}</span>
+      <span>{label}</span>
     </>
   );
   const className =
-    "pointer-events-auto inline-flex h-14 items-center gap-2 rounded-full bg-gradient-to-r from-cyan-400 via-sky-500 to-blue-600 px-5 text-sm font-semibold text-slate-950 shadow-[0_12px_32px_rgba(14,165,233,0.45)] transition hover:brightness-105";
+    "pointer-events-auto inline-flex h-14 items-center gap-2 rounded-full bg-gradient-to-r from-cyan-400 via-sky-500 to-blue-600 px-5 text-sm font-semibold text-slate-950 shadow-[0_12px_32px_rgba(14,165,233,0.45)] transition hover:-translate-y-0.5 hover:brightness-105 active:scale-[0.98]";
 
   return (
-    <motion.div
-      initial={{ opacity: 0, scale: 0.9 }}
-      animate={{ opacity: 1, scale: 1 }}
-      className="fab-container pointer-events-none fixed z-50"
-    >
+    <div className="fab-container animate-rise pointer-events-none fixed z-50">
       {action === "add-inventory" ? (
         <button
           type="button"
@@ -45,6 +41,6 @@ export default function FloatingActionButton({
           {content}
         </Link>
       )}
-    </motion.div>
+    </div>
   );
 }

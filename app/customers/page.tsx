@@ -1,8 +1,7 @@
 import Link from "next/link";
+import { getCurrentTenantUser } from "@/lib/tenant";
 import { redirect } from "next/navigation";
 import { Plus } from "lucide-react";
-import { getCurrentUserFromToken } from "@/services/auth";
-import { getAuthCookie } from "@/lib/cookies";
 import AppShell from "@/components/layout/AppShell";
 import PageHeader from "@/components/layout/PageHeader";
 import CustomerSearch from "@/components/customers/CustomerSearch";
@@ -15,7 +14,7 @@ export default async function CustomersPage({
 }: {
   searchParams?: { q?: string; page?: string; sortBy?: string; order?: string };
 }) {
-  const user = await getCurrentUserFromToken((await getAuthCookie()) ?? "");
+  const user = await getCurrentTenantUser();
   if (!user) redirect("/login");
 
   const page = Math.max(1, Number(searchParams?.page ?? "1"));

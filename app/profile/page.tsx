@@ -1,9 +1,8 @@
 import { redirect } from "next/navigation";
-import { getCurrentUserFromToken } from "@/services/auth";
-import { getAuthCookie } from "@/lib/cookies";
+import { getCurrentTenantUser } from "@/lib/tenant";
 
 export default async function ProfilePage() {
-  const user = await getCurrentUserFromToken((await getAuthCookie()) ?? "");
+  const user = await getCurrentTenantUser();
 
   if (!user) {
     redirect("/login");

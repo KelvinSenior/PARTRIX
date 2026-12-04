@@ -1,16 +1,15 @@
 import { redirect, notFound } from "next/navigation";
+import { getCurrentTenantUser } from "@/lib/tenant";
 import Link from "next/link";
 import AppShell from "@/components/layout/AppShell";
 import PageHeader from "@/components/layout/PageHeader";
 import { getDelivery } from "@/services/delivery";
-import { getCurrentUserFromToken } from "@/services/auth";
-import { getAuthCookie } from "@/lib/cookies";
 import { appCard, appBtnSecondary } from "@/lib/appStyles";
 import DeliveryStatusControls from "@/components/delivery/DeliveryStatusControls";
 import { ArrowLeft, User, Truck, MapPin, Calendar, FileText } from "lucide-react";
 
 export default async function DeliveryDetails({ params }: { params: Promise<{ id: string }> | { id: string } }) {
-  const user = await getCurrentUserFromToken((await getAuthCookie()) ?? "");
+  const user = await getCurrentTenantUser();
   if (!user) redirect("/login");
 
   const { id } = await Promise.resolve(params);

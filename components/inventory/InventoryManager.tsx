@@ -1,6 +1,6 @@
 "use client";
 
-import React, { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
+import React, { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Image from "next/image";
 import { formatAmount } from "@/lib/branding";
 import { INVENTORY_ADD_EVENT } from "@/lib/appEvents";
@@ -175,8 +175,7 @@ function numberValue(value: string) {
   return Number.isFinite(parsed) ? parsed : 0;
 }
 
-export default function InventoryManager({ user }: { user: SessionUser }) {
-  const [data, setData] = useState<InventoryListResponse>({
+const emptyInventory: InventoryListResponse = {
     items: [],
     categories: [],
     summary: {
@@ -188,7 +187,19 @@ export default function InventoryManager({ user }: { user: SessionUser }) {
       totalDamaged: 0,
       lowStockItems: 0,
     },
-  });
+};
+
+export default function InventoryManager({
+  user,
+  initialData,
+  settings,
+}: {
+  user: SessionUser;
+  /** First page rendered on the server for the default filters; avoids a client fetch on load. */
+  initialData?: InventoryListResponse;
+  settings?: SettingsDTO | null;
+}) {
+  const [data, setData] = useState<InventoryListResponse>(initialData ?? emptyInventory);
   const [filters, setFilters] = useState<Filters>({
     search: "",
     category: "all",
@@ -199,7 +210,8 @@ export default function InventoryManager({ user }: { user: SessionUser }) {
     deliveryDate: "",
     returnDate: "",
   });
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(!initialData);
+  const skipNextLoad = useRef(Boolean(initialData));
   const [error, setError] = useState<string | null>(null);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
@@ -211,7 +223,7 @@ export default function InventoryManager({ user }: { user: SessionUser }) {
   const [uploadingImage, setUploadingImage] = useState(false);
   const [saving, setSaving] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
-  const [currencySettings, setCurrencySettings] = useState<SettingsDTO | null>(null);
+  const currencySettings = settings ?? null;
 
   const queryString = useMemo(() => {
     const params = new URLSearchParams();
@@ -253,17 +265,6 @@ export default function InventoryManager({ user }: { user: SessionUser }) {
     setLoading(false);
   }, [queryString]);
 
-  useEffect(() => {
-    fetch("/api/settings")
-      .then((response) => response.json())
-      .then((data) => {
-        if (data?.settings) {
-          setCurrencySettings(data.settings);
-        }
-      })
-      .catch(() => undefined);
-  }, []);
-
   const openCreateEditor = useCallback(() => {
     setEditingItem(null);
     setForm(emptyForm);
@@ -273,6 +274,16 @@ export default function InventoryManager({ user }: { user: SessionUser }) {
     setIsEditorOpen(true);
   }, []);
 
+  // Deep link from the mobile "+" menu: /inventory?add=1 opens the editor once.
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    if (url.searchParams.get("add") === "1") {
+      url.searchParams.delete("add");
+      window.history.replaceState(null, "", `${url.pathname}${url.search}${url.hash}`);
+      openCreateEditor();
+    }
+  }, [openCreateEditor]);
+
   useEffect(() => {
     window.addEventListener(INVENTORY_ADD_EVENT, openCreateEditor);
     return () => {
@@ -281,7 +292,14 @@ export default function InventoryManager({ user }: { user: SessionUser }) {
   }, [openCreateEditor]);
 
   useEffect(() => {
+    // The server already rendered the default view; only refetch when filters change.
+    if (skipNextLoad.current) {
+      skipNextLoad.current = false;
+      return;
+    }
+
     let active = true;
+    // Debounce so typing in the search box sends one request, not one per keystroke.
     const timer = window.setTimeout(() => {
       loadInventory().catch((caught) => {
         if (active) {
@@ -289,7 +307,7 @@ export default function InventoryManager({ user }: { user: SessionUser }) {
           setLoading(false);
         }
       });
-    }, 0);
+    }, 250);
 
     return () => {
       active = false;
@@ -712,7 +730,7 @@ export default function InventoryManager({ user }: { user: SessionUser }) {
                 <div className="aspect-[16/10] bg-zinc-100 dark:bg-zinc-900">
                   {item.imageUrl ? (
                     <div className="relative h-full w-full">
-                      <Image src={item.imageUrl} alt={item.name} fill className="object-cover" />
+                      <Image src={item.imageUrl} alt={item.name} fill unoptimized sizes="(min-width: 1280px) 33vw, (min-width: 768px) 50vw, 100vw" className="object-cover" />
                     </div>
                   ) : (
                     <div className="flex h-full items-center justify-center">
@@ -848,10 +866,13 @@ export default function InventoryManager({ user }: { user: SessionUser }) {
                 <div className="overflow-hidden rounded-2xl border border-zinc-200 bg-zinc-50 dark:border-zinc-800 dark:bg-zinc-900">
                   <div className="aspect-square relative">
                     {imagePreview ? (
-                      <img
+                      <Image
                         src={imagePreview}
                         alt="Inventory preview"
-                        className="h-full w-full object-cover"
+                        fill
+                        unoptimized
+                        sizes="320px"
+                        className="object-cover"
                       />
                     ) : (
                       <div className="flex h-full items-center justify-center">

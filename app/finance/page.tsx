@@ -1,11 +1,10 @@
 import { redirect } from "next/navigation";
+import { getCurrentTenantUser } from "@/lib/tenant";
 import Link from "next/link";
-import { getCurrentUserFromToken } from "@/services/auth";
-import { getAuthCookie } from "@/lib/cookies";
 import AppShell from "@/components/layout/AppShell";
 import PageHeader from "@/components/layout/PageHeader";
 import FinanceCards from "@/components/dashboard/FinanceCards";
-import FinanceChart from "@/components/dashboard/FinanceChartClient";
+import FinanceChart from "@/components/dashboard/FinanceChart";
 import DateFilter from "@/components/dashboard/DateFilter";
 import PaymentForm from "@/components/dashboard/PaymentForm";
 import ExpenseForm from "@/components/dashboard/ExpenseForm";
@@ -17,7 +16,7 @@ import { hasPermission } from "@/lib/rolePolicy";
 import { parseFinanceDateRange } from "@/lib/financeValidation";
 
 export default async function FinancePage({ searchParams }: { searchParams: Promise<{ start?: string; end?: string }> }) {
-  const user = await getCurrentUserFromToken((await getAuthCookie()) ?? "");
+  const user = await getCurrentTenantUser();
   if (!user) redirect("/login");
 
   const filters = await searchParams;
@@ -91,7 +90,7 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
           {summary ? <FinanceChart monthly={summary.monthly} /> : null}
 
           {canRecordFinance ? (
-            <div className={appCard}>
+            <div id="record-payment" className={`${appCard} scroll-mt-24`}>
               <h3 className="text-lg font-semibold text-slate-900 dark:text-white">Record payment</h3>
               <div className="mt-4">
                 <PaymentForm />

@@ -1,7 +1,7 @@
-"use client";
-
 import Link from "next/link";
-import type { BookingDTO } from "@/types/booking";
+import type { DashboardBooking } from "@/services/dashboard";
+import type { SettingsDTO } from "@/types/settings";
+import { formatDate } from "@/lib/branding";
 import { appBtnSecondary, appCard, appCardInner, appEyebrow, appTitle } from "@/lib/appStyles";
 
 const statusStyles: Record<string, string> = {
@@ -13,7 +13,7 @@ const statusStyles: Record<string, string> = {
   NO_SHOW: "border border-slate-300/80 bg-slate-100 text-slate-700 dark:border-zinc-500/20 dark:bg-zinc-500/20 dark:text-zinc-300",
 };
 
-export default function RecentBookings({ bookings }: { bookings: BookingDTO[] }) {
+export default function RecentBookings({ bookings, settings }: { bookings: DashboardBooking[]; settings?: SettingsDTO }) {
   const recentBookings = bookings.slice(0, 6);
 
   return (
@@ -42,10 +42,10 @@ export default function RecentBookings({ bookings }: { bookings: BookingDTO[] })
               </div>
               <div className="flex flex-wrap items-center gap-2 sm:justify-end">
                 <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${statusStyles[booking.status] ?? statusStyles.PENDING}`}>
-                  {booking.status}
+                  {booking.status.replace(/_/g, " ")}
                 </span>
                 <span className="text-xs text-slate-500 dark:text-zinc-400">
-                  {new Date(booking.eventDate).toLocaleDateString()}
+                  {formatDate(booking.eventDate, settings)}
                 </span>
               </div>
             </div>

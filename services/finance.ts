@@ -322,36 +322,69 @@ export async function listExpenses(start?: Date, end?: Date) {
   }));
 }
 
+type MonthlyTotalRow = { month: string; total: string | number | null };
+
+/**
+ * Revenue (completed rental payments), expenses, profit and collectable
+ * balances for a period, computed in the database. Months are bucketed in the
+ * workspace time zone.
+ */
 export async function getFinanceSummary(start?: Date, end?: Date): Promise<FinanceSummary> {
   const user = await requirePermission("finance:read");
-  const where = { organizationId: user.organizationId! };
-  const payments = await prisma.payment.findMany({ where: { ...where, status: "COMPLETED", type: "RENTAL", processedAt: { gte: start ?? new Date(0), lte: end ?? new Date() } } as any });
-  const expenses = await prisma.expense.findMany({ where: { ...where, incurredAt: { gte: start ?? new Date(0), lte: end ?? new Date() } } as any });
+  const settings = await getOrganizationSettings();
+  const organizationId = user.organizationId!;
+  const timeZone = settings.localization?.timeZone || "UTC";
+  const from = start ?? new Date(0);
+  const to = end ?? new Date();
 
-  const revenueCents = payments.reduce((sum, payment) => sum + toCents(payment.amount), 0);
-  const expenseCents = expenses.reduce((sum, expense) => sum + toCents(expense.amount), 0);
+  const paymentWhere = {
+    organizationId,
+    status: "COMPLETED" as const,
+    type: "RENTAL" as const,
+    processedAt: { gte: from, lte: to },
+  };
+  const expenseWhere = { organizationId, incurredAt: { gte: from, lte: to } };
 
-  // outstanding - sum of booking.balanceDue > 0
-  const outstandingBookings = await prisma.booking.findMany({ where: { ...where, status: { notIn: [...CLOSED_BOOKING_STATUSES] }, balanceDue: { gt: 0 } as any } as any, select: { balanceDue: true } as any });
-  const outstandingCents = outstandingBookings.reduce((sum, booking) => sum + toCents(booking.balanceDue), 0);
+  const [revenue, expenses, outstanding, monthlyRevenue, monthlyExpenses] = await Promise.all([
+    prisma.payment.aggregate({ where: paymentWhere, _sum: { amount: true } }),
+    prisma.expense.aggregate({ where: expenseWhere, _sum: { amount: true } }),
+    prisma.booking.aggregate({
+      where: { organizationId, status: { notIn: [...CLOSED_BOOKING_STATUSES] }, balanceDue: { gt: 0 } },
+      _sum: { balanceDue: true },
+    }),
+    prisma.$queryRaw<MonthlyTotalRow[]>`
+      SELECT to_char(date_trunc('month', ("processedAt" AT TIME ZONE 'UTC') AT TIME ZONE ${timeZone}), 'YYYY-MM') AS "month",
+             SUM("amount")::text AS "total"
+      FROM "Payment"
+      WHERE "organizationId" = ${organizationId}::uuid
+        AND "status" = 'COMPLETED' AND "type" = 'RENTAL'
+        AND "processedAt" >= ${from} AND "processedAt" <= ${to}
+      GROUP BY 1`,
+    prisma.$queryRaw<MonthlyTotalRow[]>`
+      SELECT to_char(date_trunc('month', ("incurredAt" AT TIME ZONE 'UTC') AT TIME ZONE ${timeZone}), 'YYYY-MM') AS "month",
+             SUM("amount")::text AS "total"
+      FROM "Expense"
+      WHERE "organizationId" = ${organizationId}::uuid
+        AND "incurredAt" >= ${from} AND "incurredAt" <= ${to}
+      GROUP BY 1`,
+  ]);
 
-  // monthly analytics: naive grouping by YYYY-MM
-  const monthsMap: Record<string, { revenueCents: number; expenseCents: number }> = {};
+  const sumCents = (value: unknown) => (value == null ? 0 : toCents(value as { toString: () => string }));
+  const revenueCents = sumCents(revenue._sum.amount);
+  const expenseCents = sumCents(expenses._sum.amount);
+  const outstandingCents = sumCents(outstanding._sum.balanceDue);
 
-  for (const p of payments) {
-    const key = p.processedAt ? new Date(p.processedAt).toISOString().slice(0, 7) : "unknown";
-    monthsMap[key] = monthsMap[key] || { revenueCents: 0, expenseCents: 0 };
-    monthsMap[key].revenueCents += toCents(p.amount);
-  }
+  const monthsMap = new Map<string, { revenueCents: number; expenseCents: number }>();
+  const bucket = (month: string) => {
+    const entry = monthsMap.get(month) ?? { revenueCents: 0, expenseCents: 0 };
+    monthsMap.set(month, entry);
+    return entry;
+  };
+  for (const row of monthlyRevenue) bucket(row.month).revenueCents += sumCents(row.total);
+  for (const row of monthlyExpenses) bucket(row.month).expenseCents += sumCents(row.total);
 
-  for (const e of expenses) {
-    const key = e.incurredAt ? new Date(e.incurredAt).toISOString().slice(0, 7) : "unknown";
-    monthsMap[key] = monthsMap[key] || { revenueCents: 0, expenseCents: 0 };
-    monthsMap[key].expenseCents += toCents(e.amount);
-  }
-
-  const monthly = Object.entries(monthsMap)
-    .sort((a, b) => a[0].localeCompare(b[0]))
+  const monthly = [...monthsMap.entries()]
+    .sort(([a], [b]) => a.localeCompare(b))
     .map(([month, totals]) => ({
       month,
       revenue: totals.revenueCents / 100,
@@ -372,18 +405,29 @@ export async function getFinanceSummary(start?: Date, end?: Date): Promise<Finan
 
 export async function getCustomerDebts(): Promise<Array<{ customerId: string; customerName: string; email: string | null; outstanding: number }>> {
   const user = await requirePermission("finance:read");
-  const bookings = await prisma.booking.findMany({ where: { organizationId: user.organizationId!, status: { notIn: [...CLOSED_BOOKING_STATUSES] }, balanceDue: { gt: 0 } as any }, include: { customer: true } as any }) as any[];
-  const map: Record<string, { customerId: string; customerName: string; email: string | null; outstandingCents: number }> = {};
+  const organizationId = user.organizationId!;
+  const grouped = await prisma.booking.groupBy({
+    by: ["customerId"],
+    where: { organizationId, status: { notIn: [...CLOSED_BOOKING_STATUSES] }, balanceDue: { gt: 0 } },
+    _sum: { balanceDue: true },
+  });
+  if (grouped.length === 0) return [];
 
-  for (const b of bookings) {
-    const cid = b.customer.id as string;
-    const name = `${b.customer.firstName} ${b.customer.lastName}`;
-    map[cid] = map[cid] || { customerId: cid, customerName: name, email: b.customer.email ?? null, outstandingCents: 0 };
-    map[cid].outstandingCents += toCents(b.balanceDue);
-  }
+  const customers = await prisma.customer.findMany({
+    where: { organizationId, id: { in: grouped.map((row) => row.customerId) } },
+    select: { id: true, firstName: true, lastName: true, email: true },
+  });
+  const byId = new Map(customers.map((customer) => [customer.id, customer]));
 
-  return Object.values(map).map(({ outstandingCents, ...debt }) => ({
-    ...debt,
-    outstanding: outstandingCents / 100,
-  }));
+  return grouped
+    .map((row) => {
+      const customer = byId.get(row.customerId);
+      return {
+        customerId: row.customerId,
+        customerName: customer ? `${customer.firstName} ${customer.lastName}`.trim() : "Unknown customer",
+        email: customer?.email ?? null,
+        outstanding: (row._sum.balanceDue == null ? 0 : toCents(row._sum.balanceDue)) / 100,
+      };
+    })
+    .sort((a, b) => b.outstanding - a.outstanding);
 }

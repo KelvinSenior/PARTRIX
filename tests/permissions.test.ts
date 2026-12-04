@@ -7,7 +7,7 @@ const { requireOrganizationContext } = vi.hoisted(() => ({
 vi.mock("@/lib/tenant", () => ({ requireOrganizationContext }));
 
 import { hasPermission, requirePermission } from "@/lib/permissions";
-import { getMobileNavItemsForRole } from "@/lib/navConfig";
+import { filterByRole, mobileMoreItems, quickActions } from "@/lib/navConfig";
 
 describe("role permission policy", () => {
   beforeEach(() => vi.clearAllMocks());
@@ -45,8 +45,15 @@ describe("role permission policy", () => {
   });
 
   it("only includes Finance in the mobile navigation for roles with finance read access", () => {
-    expect(getMobileNavItemsForRole("STAFF").some((item) => item.href === "/finance")).toBe(false);
-    expect(getMobileNavItemsForRole("MANAGER").some((item) => item.href === "/finance")).toBe(true);
+    expect(filterByRole(mobileMoreItems, "STAFF").some((item) => item.href === "/finance")).toBe(false);
+    expect(filterByRole(mobileMoreItems, "MANAGER").some((item) => item.href === "/finance")).toBe(true);
+  });
+
+  it("only offers quick-create actions the role may perform", () => {
+    const staffActions = filterByRole(quickActions, "STAFF").map((action) => action.label);
+    expect(staffActions).toContain("New booking");
+    expect(staffActions).not.toContain("Add inventory item");
+    expect(filterByRole(quickActions, "ADMIN")).toHaveLength(quickActions.length);
   });
 
   it("denies restricted service actions after resolving the current membership", async () => {

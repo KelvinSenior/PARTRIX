@@ -1,6 +1,3 @@
-"use client";
-
-import { motion } from "framer-motion";
 import type { FinanceSummary } from "@/types/finance";
 import type { SettingsDTO } from "@/types/settings";
 import { appCard, appCardInner, appEyebrow } from "@/lib/appStyles";
@@ -62,13 +59,11 @@ export default function RevenueChart({ financeSummary, settings }: { financeSumm
             strokeWidth="5"
             strokeLinecap="round"
           />
-          <motion.path
+          <path
             d={`M${points} L320,110 0,110 Z`}
             fill="url(#revenueGradient)"
             opacity="0.15"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            transition={{ duration: 0.9, ease: "easeOut" }}
+            className="animate-fade"
           />
         </svg>
       </div>

@@ -47,7 +47,7 @@ export default function TopNav({ user }: { user: SessionUser | null }) {
         <Link href="/profile" className={`${appBtnSecondary} w-full sm:w-auto`}>
           Profile
         </Link>
-        <Link href="/bookings" className={`${appBtnPrimary} w-full sm:w-auto`}>
+        <Link href="/bookings#new-booking" className={`${appBtnPrimary} w-full sm:w-auto`}>
           <Plus className="h-4 w-4" aria-hidden />
           New booking
         </Link>

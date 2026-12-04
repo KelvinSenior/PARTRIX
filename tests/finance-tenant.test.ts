@@ -8,9 +8,10 @@ const { prisma, tx, requirePermission, getOrganizationSettings } = vi.hoisted(()
   };
   const prisma = {
     $transaction: vi.fn(),
-    payment: { findMany: vi.fn() },
-    expense: { findMany: vi.fn() },
-    booking: { findMany: vi.fn() },
+    $queryRaw: vi.fn(),
+    payment: { findMany: vi.fn(), aggregate: vi.fn() },
+    expense: { findMany: vi.fn(), aggregate: vi.fn() },
+    booking: { findMany: vi.fn(), aggregate: vi.fn() },
   };
   return {
     prisma,
@@ -104,22 +105,38 @@ describe("financial tenant isolation", () => {
     }));
   });
 
-  it("excludes security deposits and refunds from rental revenue", async () => {
-    prisma.payment.findMany.mockResolvedValue([
-      { amount: decimal(0.1), processedAt: new Date("2026-09-29T00:00:00.000Z") },
-      { amount: decimal(0.2), processedAt: new Date("2026-09-29T00:00:00.000Z") },
-    ]);
-    prisma.expense.findMany.mockResolvedValue([
-      { amount: decimal(0.1), incurredAt: new Date("2026-09-29T00:00:00.000Z") },
-      { amount: decimal(0.2), incurredAt: new Date("2026-09-29T00:00:00.000Z") },
-    ]);
-    prisma.booking.findMany.mockResolvedValue([{ balanceDue: decimal(0.1) }, { balanceDue: decimal(0.2) }]);
+  it("computes totals in the database and excludes deposits, refunds and closed bookings", async () => {
+    prisma.payment.aggregate.mockResolvedValue({ _sum: { amount: decimal(0.3) } });
+    prisma.expense.aggregate.mockResolvedValue({ _sum: { amount: decimal(0.3) } });
+    prisma.booking.aggregate.mockResolvedValue({ _sum: { balanceDue: decimal(0.3) } });
+    prisma.$queryRaw
+      .mockResolvedValueOnce([{ month: "2026-09", total: "0.30" }])
+      .mockResolvedValueOnce([{ month: "2026-09", total: "0.30" }, { month: "2026-10", total: "1.00" }]);
+
     const summary = await getFinanceSummary();
 
     expect(summary.totals).toEqual({ revenue: 0.3, expenses: 0.3, profit: 0, outstanding: 0.3 });
-    expect(summary.monthly).toEqual([{ month: "2026-09", revenue: 0.3, expenses: 0.3, profit: 0 }]);
-    expect(prisma.payment.findMany).toHaveBeenCalledWith(expect.objectContaining({
+    expect(summary.monthly).toEqual([
+      { month: "2026-09", revenue: 0.3, expenses: 0.3, profit: 0 },
+      { month: "2026-10", revenue: 0, expenses: 1, profit: -1 },
+    ]);
+    expect(prisma.payment.aggregate).toHaveBeenCalledWith(expect.objectContaining({
       where: expect.objectContaining({ organizationId: "org-a", type: "RENTAL", status: "COMPLETED" }),
     }));
+    expect(prisma.booking.aggregate).toHaveBeenCalledWith(expect.objectContaining({
+      where: expect.objectContaining({ organizationId: "org-a", status: { notIn: ["CANCELLED", "NO_SHOW"] } }),
+    }));
+  });
+
+  it("returns zeros when there is no activity", async () => {
+    prisma.payment.aggregate.mockResolvedValue({ _sum: { amount: null } });
+    prisma.expense.aggregate.mockResolvedValue({ _sum: { amount: null } });
+    prisma.booking.aggregate.mockResolvedValue({ _sum: { balanceDue: null } });
+    prisma.$queryRaw.mockResolvedValue([]);
+
+    await expect(getFinanceSummary()).resolves.toEqual({
+      totals: { revenue: 0, expenses: 0, profit: 0, outstanding: 0 },
+      monthly: [],
+    });
   });
 });

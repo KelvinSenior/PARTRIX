@@ -50,13 +50,24 @@ function getRentalDays(eventDate: string, returnDate: string) {
   return Math.max(1, Math.floor((end - start) / 86_400_000) + 1);
 }
 
+type CustomerOption = {
+  id: string;
+  firstName: string;
+  lastName: string;
+  email?: string | null;
+  phone?: string | null;
+  company?: string | null;
+};
+
 export default function BookingForm({ settings }: { settings: SettingsDTO }) {
   const router = useRouter();
   const [inventory, setInventory] = useState<InventoryItemDTO[]>([]);
   const [inventoryLoading, setInventoryLoading] = useState(true);
-  const [customers, setCustomers] = useState<any[]>([]);
+  const [customers, setCustomers] = useState<CustomerOption[]>([]);
+  const [customersLoading, setCustomersLoading] = useState(false);
+  const [pickedCustomer, setPickedCustomer] = useState<CustomerOption | null>(null);
   const [items, setItems] = useState<BookingItemPayload[]>([]);
-  const [activeSettings, setActiveSettings] = useState(settings);
+  const activeSettings = settings;
   const [activeStep, setActiveStep] = useState(0);
 
   const [customerMode, setCustomerMode] = useState<"new" | "existing">("new");
@@ -101,28 +112,51 @@ export default function BookingForm({ settings }: { settings: SettingsDTO }) {
   const paymentReferenceRef = useRef<HTMLInputElement>(null);
   const inventoryPanelRef = useRef<HTMLDivElement>(null);
 
+  // Search customers on the server as the user types, instead of preloading a capped list.
   useEffect(() => {
-    fetch("/api/customers?limit=100")
-      .then((response) => response.json())
-      .then((data) => setCustomers(data.customers ?? []))
-      .catch(() => setCustomers([]));
+    if (customerMode !== "existing") return;
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => {
+      const params = new URLSearchParams({ limit: "8", sortBy: "createdAt", order: "desc" });
+      const query = customerSearch.trim();
+      if (query) params.set("q", query);
+      setCustomersLoading(true);
+      fetch(`/api/customers?${params.toString()}`, { signal: controller.signal })
+        .then((response) => (response.ok ? response.json() : { customers: [] }))
+        .then((data) => setCustomers(data.customers ?? []))
+        .catch(() => {
+          if (!controller.signal.aborted) setCustomers([]);
+        })
+        .finally(() => {
+          if (!controller.signal.aborted) setCustomersLoading(false);
+        });
+    }, customerSearch ? 250 : 0);
 
-    fetch("/api/settings")
-      .then((response) => response.json())
+    return () => {
+      controller.abort();
+      window.clearTimeout(timer);
+    };
+  }, [customerMode, customerSearch]);
+
+  // A restored draft may reference a customer that is not in the current search results.
+  useEffect(() => {
+    if (!selectedCustomerId || pickedCustomer?.id === selectedCustomerId) return;
+    const controller = new AbortController();
+    fetch(`/api/customers/${selectedCustomerId}`, { signal: controller.signal })
+      .then((response) => (response.ok ? response.json() : null))
       .then((data) => {
-        if (data?.settings) {
-          setActiveSettings(data.settings);
-          setPaymentMethod((current) =>
-            data.settings.payment.acceptedMethods.includes(current)
-              ? current
-              : data.settings.payment.acceptedMethods[0] ?? "CASH",
-          );
-        }
+        if (data?.customer) setPickedCustomer(data.customer);
       })
       .catch(() => undefined);
-  }, []);
+    return () => controller.abort();
+  }, [selectedCustomerId, pickedCustomer?.id]);
+
+  // Inventory is only needed once the user moves past the first step, so the
+  // bookings page does not fetch the whole catalogue just to show the list.
+  const needsInventory = activeStep >= 1 || items.length > 0;
 
   useEffect(() => {
+    if (!needsInventory) return;
     const controller = new AbortController();
     const params = new URLSearchParams({
       status: "AVAILABLE",
@@ -153,7 +187,7 @@ export default function BookingForm({ settings }: { settings: SettingsDTO }) {
       });
 
     return () => controller.abort();
-  }, [eventDate, deliveryDate, returnDate]);
+  }, [eventDate, deliveryDate, returnDate, needsInventory]);
 
   useEffect(() => {
     if (!eventDate || returnDate) {
@@ -199,16 +233,7 @@ export default function BookingForm({ settings }: { settings: SettingsDTO }) {
     }
   }, []);
 
-  const filteredCustomers = useMemo(() => {
-    const query = customerSearch.trim().toLowerCase();
-    if (!query) return customers.slice(0, 8);
-    return customers.filter((customer) => {
-      const fullName = `${customer.firstName ?? ""} ${customer.lastName ?? ""}`.toLowerCase();
-      const company = `${customer.company ?? ""}`.toLowerCase();
-      const email = `${customer.email ?? ""}`.toLowerCase();
-      return fullName.includes(query) || company.includes(query) || email.includes(query);
-    }).slice(0, 8);
-  }, [customerSearch, customers]);
+  const filteredCustomers = customers;
 
   const filteredInventory = useMemo(() => {
     const query = inventorySearch.trim().toLowerCase();
@@ -238,7 +263,9 @@ export default function BookingForm({ settings }: { settings: SettingsDTO }) {
   }, [items, inventory, eventDate, returnDate, deliveryFee, setupFee, discount, depositAmount, activeSettings.deposit.requiredDepositPercent]);
 
   const selectedItems = items.filter((item) => item.inventoryItemId);
-  const selectedCustomer = customers.find((customer) => customer.id === selectedCustomerId);
+  const selectedCustomer = pickedCustomer?.id === selectedCustomerId
+    ? pickedCustomer
+    : customers.find((customer) => customer.id === selectedCustomerId) ?? null;
   const paymentAmountValue = Number(paymentAmount) || 0;
   const appliedInitialPayment = paymentType === "SECURITY_DEPOSIT"
     ? Math.min(paymentAmountValue, bookingTotals.deposit)
@@ -750,9 +777,14 @@ export default function BookingForm({ settings }: { settings: SettingsDTO }) {
                     />
                     {validationErrors.customer ? <p className="mt-2 text-sm text-rose-600">{validationErrors.customer}</p> : null}
                   </label>
-                  <div className="space-y-2">
+                  <div className="space-y-2" aria-busy={customersLoading}>
+                    {!customersLoading && filteredCustomers.length === 0 ? (
+                      <p className="rounded-2xl border border-dashed border-zinc-200 px-3 py-3 text-sm text-zinc-500 dark:border-zinc-800 dark:text-zinc-400">
+                        {customerSearch.trim() ? "No customers match this search." : "No customers yet. Switch to New customer to add one."}
+                      </p>
+                    ) : null}
                     {filteredCustomers.map((customer) => (
-                      <button key={customer.id} type="button" onClick={() => setSelectedCustomerId(customer.id)} className={`flex w-full items-start justify-between rounded-2xl border px-3 py-3 text-left text-sm transition ${selectedCustomerId === customer.id ? "border-cyan-300 bg-cyan-50 text-cyan-800 dark:border-cyan-400/30 dark:bg-cyan-400/10 dark:text-cyan-200" : "border-zinc-200 bg-white text-zinc-700 dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-300"}`}>
+                      <button key={customer.id} type="button" onClick={() => { setSelectedCustomerId(customer.id); setPickedCustomer(customer); }} className={`flex w-full items-start justify-between rounded-2xl border px-3 py-3 text-left text-sm transition ${selectedCustomerId === customer.id ? "border-cyan-300 bg-cyan-50 text-cyan-800 dark:border-cyan-400/30 dark:bg-cyan-400/10 dark:text-cyan-200" : "border-zinc-200 bg-white text-zinc-700 dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-300"}`}>
                         <span>
                           <span className="block font-semibold">{customer.firstName} {customer.lastName}</span>
                           <span className="mt-1 block text-xs text-zinc-500 dark:text-zinc-400">{customer.email ?? customer.phone ?? customer.company}</span>

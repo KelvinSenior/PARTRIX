@@ -2,15 +2,24 @@ import { NextResponse } from "next/server";
 import { getAuthenticatedUser } from "@/lib/apiAuth";
 import { apiError, apiErrorFromException, validationError } from "@/lib/apiErrors";
 import { bookingPayloadSchema } from "@/lib/bookingValidation";
-import { createBooking, listBookings } from "@/services/booking";
+import { createBooking, listBookingOptions, listBookings } from "@/services/booking";
 
-export async function GET() {
+export async function GET(request: Request) {
   const user = await getAuthenticatedUser();
   if (!user) {
     return apiError("You must be signed in to manage bookings.", 401);
   }
 
+  const url = new URL(request.url);
   try {
+    if (url.searchParams.get("view") === "options") {
+      const bookings = await listBookingOptions({
+        needsDelivery: url.searchParams.get("needsDelivery") === "1",
+        search: url.searchParams.get("q") ?? undefined,
+      });
+      return NextResponse.json({ bookings });
+    }
+
     const result = await listBookings();
     return NextResponse.json(result);
   } catch (error) {

@@ -1,13 +1,18 @@
+import { cache } from "react";
 import { ForbiddenError } from "@/lib/domainErrors";
 import { getAuthCookie } from "@/lib/cookies";
 import { getCurrentUserFromToken } from "@/services/auth";
 
-export async function getCurrentTenantUser() {
+/**
+ * The signed-in user for the current request. Memoised with React cache(), so
+ * a page and every service it calls share one cookie read and one DB lookup.
+ */
+export const getCurrentTenantUser = cache(async () => {
   const token = await getAuthCookie();
   if (!token) return null;
 
   return getCurrentUserFromToken(token);
-}
+});
 
 export async function getCurrentOrganizationId() {
   const user = await getCurrentTenantUser();
