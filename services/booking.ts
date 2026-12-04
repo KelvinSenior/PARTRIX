@@ -1,4 +1,6 @@
-import type { BookingPayload, BookingDTO, BookingListResponse, BookingReturnPayload, BookingStatus } from "@/types/booking";
+import type { BookingPayload, BookingDTO, BookingListFilters, BookingListResponse, BookingReturnPayload, BookingStatus } from "@/types/booking";
+import type { Prisma } from "@/app/generated/prisma";
+import { toPageRequest, toPaginated } from "@/lib/pagination";
 import { InvalidOperationError, NotFoundError } from "@/lib/domainErrors";
 import { prisma } from "@/lib/prisma";
 import { runSerializable } from "@/lib/transactions";
@@ -395,40 +397,74 @@ export async function createBooking(payload: BookingPayload): Promise<BookingDTO
   return serializeBooking(createdBooking.booking as Awaited<ReturnType<typeof prisma.booking.findUnique>>);
 }
 
-export async function listBookings(opts?: {
-  search?: string;
-  status?: string;
-}): Promise<BookingListResponse> {
+const bookingStatuses = new Set<string>(["PENDING", "CONFIRMED", "IN_PROGRESS", "COMPLETED", "CANCELLED", "NO_SHOW"]);
+const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
+
+/** Paginated, filterable booking list with a narrow select (no line items loaded). */
+export async function listBookings(filters: BookingListFilters = {}): Promise<BookingListResponse> {
   const user = await requirePermission("bookings:read");
+  const request = toPageRequest({ page: filters.page, pageSize: filters.pageSize }, 20);
+  const where: Prisma.BookingWhereInput = { organizationId: user.organizationId! };
 
-  const where: any = { organizationId: user.organizationId! };
-
-  if (opts?.status && opts.status !== "all") {
-    where.status = opts.status;
+  if (filters.status && bookingStatuses.has(filters.status)) {
+    where.status = filters.status as BookingStatus;
   }
 
-  if (opts?.search) {
+  const search = filters.search?.trim();
+  if (search) {
     where.OR = [
-      { bookingNumber: { contains: opts.search, mode: "insensitive" } },
-      { customer: { firstName: { contains: opts.search, mode: "insensitive" } } },
-      { customer: { lastName: { contains: opts.search, mode: "insensitive" } } },
-      { customer: { email: { contains: opts.search, mode: "insensitive" } } },
+      { bookingNumber: { contains: search, mode: "insensitive" } },
+      { customer: { firstName: { contains: search, mode: "insensitive" } } },
+      { customer: { lastName: { contains: search, mode: "insensitive" } } },
+      { customer: { email: { contains: search, mode: "insensitive" } } },
+      { customer: { company: { contains: search, mode: "insensitive" } } },
     ];
   }
 
-  const bookings = await prisma.booking.findMany({
-    where,
-    orderBy: { createdAt: "desc" },
-    include: {
-      customer: true,
-      bookingItems: { include: { inventoryItem: true } },
-    },
-    take: 200,
-  });
+  const from = filters.from && DATE_ONLY.test(filters.from) ? new Date(`${filters.from}T00:00:00.000Z`) : null;
+  const to = filters.to && DATE_ONLY.test(filters.to) ? new Date(`${filters.to}T23:59:59.999Z`) : null;
+  if (from || to) {
+    where.eventDate = { ...(from ? { gte: from } : {}), ...(to ? { lte: to } : {}) };
+  }
 
-  return {
-    bookings: bookings.map((booking) => serializeBooking(booking as Awaited<ReturnType<typeof prisma.booking.findUnique>>)),
-  };
+  const [rows, total] = await Promise.all([
+    prisma.booking.findMany({
+      where,
+      orderBy: { createdAt: "desc" },
+      skip: request.skip,
+      take: request.take,
+      select: {
+        id: true,
+        bookingNumber: true,
+        eventDate: true,
+        returnDate: true,
+        status: true,
+        totalAmount: true,
+        balanceDue: true,
+        customer: { select: { id: true, firstName: true, lastName: true, email: true } },
+        _count: { select: { bookingItems: true } },
+      },
+    }),
+    prisma.booking.count({ where }),
+  ]);
+
+  const page = toPaginated(
+    rows.map((booking) => ({
+      id: booking.id,
+      bookingNumber: booking.bookingNumber,
+      customer: booking.customer,
+      eventDate: booking.eventDate.toISOString(),
+      returnDate: booking.returnDate?.toISOString() ?? null,
+      status: booking.status as BookingStatus,
+      totalAmount: decimalToNumber(booking.totalAmount),
+      balanceDue: decimalToNumber(booking.balanceDue),
+      itemCount: booking._count.bookingItems,
+    })),
+    total,
+    request,
+  );
+
+  return { bookings: page.items, total: page.total, page: page.page, pageSize: page.pageSize, pageCount: page.pageCount };
 }
 
 export type BookingOption = {

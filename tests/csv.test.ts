@@ -22,3 +22,18 @@ describe("csv export", () => {
     expect(toCsv(["a", "b"], [[1, "x"]])).toBe('a,b\r\n"1","x"');
   });
 });
+
+describe("streamed csv export", () => {
+  it("streams every row after the header with a BOM", async () => {
+    const { csvStream } = await import("@/lib/csv");
+    async function* rows() {
+      for (let index = 0; index < 1203; index += 1) yield [index, `=row${index}`];
+    }
+    const text = await new Response(csvStream(["n", "label"], rows())).text();
+    const lines = text.replace(/^\uFEFF/, "").split("\r\n");
+    expect(lines[0]).toBe("n,label");
+    expect(lines).toHaveLength(1204);
+    expect(lines[1]).toBe(`"0","'=row0"`);
+    expect(lines[1203]).toBe(`"1202","'=row1202"`);
+  });
+});

@@ -96,8 +96,34 @@ export interface BookingDTO {
   updatedAt: string;
 }
 
+/** Row shape for booking lists (no line items). */
+export interface BookingSummaryDTO {
+  id: string;
+  bookingNumber: string;
+  customer: { id: string; firstName: string; lastName: string; email: string | null };
+  eventDate: string;
+  returnDate: string | null;
+  status: BookingStatus;
+  totalAmount: number;
+  balanceDue: number;
+  itemCount: number;
+}
+
+export interface BookingListFilters {
+  search?: string;
+  status?: string;
+  from?: string;
+  to?: string;
+  page?: number | string;
+  pageSize?: number | string;
+}
+
 export interface BookingListResponse {
-  bookings: BookingDTO[];
+  bookings: BookingSummaryDTO[];
+  total: number;
+  page: number;
+  pageSize: number;
+  pageCount: number;
 }
 
 export interface BookingReturnPayload {

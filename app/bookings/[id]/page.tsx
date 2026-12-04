@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { notFound, redirect } from "next/navigation";
 import { getCurrentTenantUser } from "@/lib/tenant";
 import Link from "next/link";
@@ -11,8 +12,9 @@ import BookingItemEditor from "@/components/bookings/BookingItemEditor";
 import { appCard, appCardInner, appEyebrow } from "@/lib/appStyles";
 import { ArrowLeft, CreditCard } from "lucide-react";
 import { listPayments } from "@/services/finance";
+import { hasPermission } from "@/lib/rolePolicy";
 import { getOrganizationSettings } from "@/services/settings";
-import { formatAmount } from "@/lib/branding";
+import { formatAmount, formatDate } from "@/lib/branding";
 
 type PageProps = {
   params: Promise<{ id: string }>;
@@ -35,15 +37,21 @@ export default async function BookingDetailPage({ params }: PageProps) {
   }
 
   const { id } = await params;
-  const booking = await getBooking(id);
+  if (!z.string().uuid().safeParse(id).success) {
+    notFound();
+  }
+
+  // Staff can view bookings without finance access; only load payments when allowed.
+  const canReadFinance = hasPermission(user.role, "finance:read");
+  const [booking, bookingPayments, settings] = await Promise.all([
+    getBooking(id),
+    canReadFinance ? listPayments(undefined, undefined, { bookingId: id }) : Promise.resolve([]),
+    getOrganizationSettings(),
+  ]);
 
   if (!booking) {
     notFound();
   }
-
-  const allPayments = await listPayments();
-  const bookingPayments = allPayments.filter((p) => p.bookingId === booking.id);
-  const settings = await getOrganizationSettings();
 
   return (
     <AppShell user={user} showFab={false}>
@@ -134,7 +142,7 @@ export default async function BookingDetailPage({ params }: PageProps) {
           <BookingItemEditor booking={booking} settings={settings} />
 
           {/* Payments */}
-          <section className={appCard}>
+          {canReadFinance ? <section className={appCard}>
             <p className={appEyebrow}>
               <CreditCard className="mr-1.5 inline h-3.5 w-3.5" aria-hidden />
               Payment history
@@ -148,10 +156,7 @@ export default async function BookingDetailPage({ params }: PageProps) {
                     <div>
                       <p className="font-semibold text-slate-900 dark:text-white">{formatAmount(p.amount, settings)}</p>
                       <p className="text-xs text-slate-600 dark:text-zinc-500">
-                        {p.method.replace("_", " ")} ·{" "}
-                        {p.processedAt
-                          ? new Date(p.processedAt).toLocaleDateString()
-                          : new Date(p.createdAt).toLocaleDateString()}
+                        {p.type.replace(/_/g, " ")} · {p.method.replace(/_/g, " ")} · {formatDate(p.processedAt ?? p.createdAt, settings)}
                       </p>
                     </div>
                     <span
@@ -167,15 +172,17 @@ export default async function BookingDetailPage({ params }: PageProps) {
                 ))
               )}
             </div>
-          </section>
+          </section> : null}
         </div>
 
         {/* RIGHT column */}
         <div className="space-y-5">
           {/* Status controls */}
-          <BookingStatusControls booking={booking} />
+          {hasPermission(user.role, "bookings:status") || hasPermission(user.role, "bookings:cancel") ? (
+            <BookingStatusControls booking={booking} />
+          ) : null}
 
-          <InvoiceActions bookingId={booking.id} customerEmail={booking.customer.email} />
+          {canReadFinance ? <InvoiceActions bookingId={booking.id} customerEmail={booking.customer.email} /> : null}
 
           {/* Financial summary */}
           <section className={appCard}>
@@ -235,7 +242,7 @@ export default async function BookingDetailPage({ params }: PageProps) {
             </div>
           </section>
 
-          <BookingPaymentForm bookingId={booking.id} settings={settings} />
+          {hasPermission(user.role, "finance:record") ? <BookingPaymentForm bookingId={booking.id} settings={settings} /> : null}
 
           {/* Item return form */}
           {!["COMPLETED", "CANCELLED"].includes(booking.status) && (

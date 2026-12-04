@@ -3,8 +3,8 @@ import { getAuthenticatedUser } from "@/lib/apiAuth";
 import { apiError } from "@/lib/apiErrors";
 import { hasPermission } from "@/lib/rolePolicy";
 import { parseFinanceDateRange } from "@/lib/financeValidation";
-import { listPayments } from "@/services/finance";
-import { csvHeaders, toCsv } from "@/lib/csv";
+import { iteratePayments } from "@/services/finance";
+import { csvHeaders, csvStream } from "@/lib/csv";
 
 export async function GET(request: Request) {
   const user = await getAuthenticatedUser();
@@ -15,11 +15,15 @@ export async function GET(request: Request) {
   const range = parseFinanceDateRange(url.searchParams.get("start"), url.searchParams.get("end"));
   if (!range.success) return apiError("Invalid date range.", 400, { fields: range.error.flatten().fieldErrors });
 
-  const payments = await listPayments(range.start, range.end);
+  async function* rows() {
+    for await (const p of iteratePayments(range.start, range.end)) {
+      yield [p.id, p.bookingId ?? "", p.bookingNumber ?? "", p.customerName ?? "", p.amount.toFixed(2), p.type, p.method, p.status, p.transactionReference ?? "", p.processedAt ?? "", p.notes ?? "", p.createdAt];
+    }
+  }
 
-  const csv = toCsv(
-    ["id", "bookingId", "bookingNumber", "amount", "type", "method", "status", "transactionReference", "processedAt", "notes", "createdAt"],
-    payments.map((p) => [p.id, p.bookingId ?? "", p.bookingNumber ?? "", p.amount.toFixed(2), p.type, p.method, p.status, p.transactionReference ?? "", p.processedAt ?? "", p.notes ?? "", p.createdAt]),
+  const stamp = new Date().toISOString().slice(0, 10);
+  return new NextResponse(
+    csvStream(["id", "bookingId", "bookingNumber", "customer", "amount", "type", "method", "status", "transactionReference", "processedAt", "notes", "createdAt"], rows()),
+    { status: 200, headers: csvHeaders(`payments-${stamp}.csv`) },
   );
-  return new NextResponse(csv, { status: 200, headers: csvHeaders("payments.csv") });
 }

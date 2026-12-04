@@ -1,4 +1,6 @@
 import { prisma } from "@/lib/prisma";
+import type { Prisma } from "@/app/generated/prisma";
+import { iterateInBatches, toPaginated, type PageRequest, type Paginated } from "@/lib/pagination";
 import { CLOSED_BOOKING_STATUSES, runSerializable } from "@/lib/transactions";
 import { requirePermission } from "@/lib/permissions";
 import { logActivity } from "@/services/audit";
@@ -211,36 +213,80 @@ export async function recordPayment(payload: PaymentPayload, processedById?: str
   return result;
 }
 
-export async function listPayments(start?: Date, end?: Date, options: { bookingId?: string } = {}) {
-  const user = await requirePermission("finance:read");
-  const where: any = { organizationId: user.organizationId! };
-  if (options.bookingId) where.bookingId = options.bookingId;
-  if (start || end) where.processedAt = {};
-  if (start) where.processedAt.gte = start;
-  if (end) where.processedAt.lte = end;
+const paymentInclude = {
+  booking: { select: { bookingNumber: true, customer: { select: { firstName: true, lastName: true } } } },
+} as const;
 
-  const payments = await prisma.payment.findMany({
-    where,
-    orderBy: { processedAt: "desc" },
-    ...(options.bookingId ? {} : { take: 200 }),
-    include: { booking: { include: { customer: true } } },
-  });
+type PaymentRow = Prisma.PaymentGetPayload<{ include: typeof paymentInclude }>;
 
-  return payments.map((p) => ({
+function serializePayment(p: PaymentRow): PaymentDTO {
+  return {
     id: p.id,
     bookingId: p.bookingId ?? null,
     bookingNumber: p.booking?.bookingNumber ?? null,
-    customerName: p.booking?.customer ? `${p.booking.customer.firstName} ${p.booking.customer.lastName}` : null,
+    customerName: p.booking?.customer ? `${p.booking.customer.firstName} ${p.booking.customer.lastName}`.trim() : null,
     amount: decimalToNumber(p.amount),
-    type: p.type as any,
-    method: p.method as any,
+    type: p.type as PaymentDTO["type"],
+    method: p.method as PaymentDTO["method"],
     status: p.status,
     transactionReference: p.transactionReference ?? null,
     processedById: p.processedById ?? null,
     processedAt: p.processedAt ? p.processedAt.toISOString() : null,
     notes: p.notes ?? null,
     createdAt: p.createdAt.toISOString(),
-  }));
+  } as PaymentDTO;
+}
+
+function paymentWhere(organizationId: string, start?: Date, end?: Date, bookingId?: string): Prisma.PaymentWhereInput {
+  return {
+    organizationId,
+    ...(bookingId ? { bookingId } : {}),
+    ...(start || end ? { processedAt: { ...(start ? { gte: start } : {}), ...(end ? { lte: end } : {}) } } : {}),
+  };
+}
+
+/** Every payment for one booking (or the latest 200 in a range when no booking is given). */
+export async function listPayments(start?: Date, end?: Date, options: { bookingId?: string } = {}): Promise<PaymentDTO[]> {
+  const user = await requirePermission("finance:read");
+  const payments = await prisma.payment.findMany({
+    where: paymentWhere(user.organizationId!, start, end, options.bookingId),
+    orderBy: [{ processedAt: "desc" }, { createdAt: "desc" }],
+    ...(options.bookingId ? {} : { take: 200 }),
+    include: paymentInclude,
+  });
+  return payments.map(serializePayment);
+}
+
+export async function listPaymentsPage(start: Date | undefined, end: Date | undefined, request: PageRequest): Promise<Paginated<PaymentDTO>> {
+  const user = await requirePermission("finance:read");
+  const where = paymentWhere(user.organizationId!, start, end);
+  const [rows, total] = await Promise.all([
+    prisma.payment.findMany({
+      where,
+      orderBy: [{ processedAt: "desc" }, { createdAt: "desc" }],
+      skip: request.skip,
+      take: request.take,
+      include: paymentInclude,
+    }),
+    prisma.payment.count({ where }),
+  ]);
+  return toPaginated(rows.map(serializePayment), total, request);
+}
+
+/** Streams every payment in the range in batches, for CSV export. */
+export async function* iteratePayments(start?: Date, end?: Date) {
+  const user = await requirePermission("finance:read");
+  const where = paymentWhere(user.organizationId!, start, end);
+  yield* iterateInBatches(async (skip, take) => {
+    const rows = await prisma.payment.findMany({
+      where,
+      orderBy: [{ processedAt: "desc" }, { id: "asc" }],
+      skip,
+      take,
+      include: paymentInclude,
+    });
+    return rows.map(serializePayment);
+  });
 }
 
 export async function recordExpense(payload: ExpensePayload, createdById?: string | null): Promise<ExpenseDTO> {
@@ -299,16 +345,8 @@ export async function recordExpense(payload: ExpensePayload, createdById?: strin
   };
 }
 
-export async function listExpenses(start?: Date, end?: Date) {
-  const user = await requirePermission("expenses:read");
-  const where: any = { organizationId: user.organizationId! };
-  if (start || end) where.incurredAt = {};
-  if (start) where.incurredAt.gte = start;
-  if (end) where.incurredAt.lte = end;
-
-  const results = await prisma.expense.findMany({ where, orderBy: { incurredAt: "desc" }, take: 200 });
-
-  return results.map((e) => ({
+function serializeExpense(e: Prisma.ExpenseGetPayload<object>): ExpenseDTO {
+  return {
     id: e.id,
     category: e.category,
     amount: decimalToNumber(e.amount),
@@ -319,7 +357,35 @@ export async function listExpenses(start?: Date, end?: Date) {
     createdById: e.createdById ?? null,
     notes: e.notes ?? null,
     createdAt: e.createdAt.toISOString(),
-  }));
+  } as ExpenseDTO;
+}
+
+function expenseWhere(organizationId: string, start?: Date, end?: Date): Prisma.ExpenseWhereInput {
+  return {
+    organizationId,
+    ...(start || end ? { incurredAt: { ...(start ? { gte: start } : {}), ...(end ? { lte: end } : {}) } } : {}),
+  };
+}
+
+
+export async function listExpensesPage(start: Date | undefined, end: Date | undefined, request: PageRequest): Promise<Paginated<ExpenseDTO>> {
+  const user = await requirePermission("expenses:read");
+  const where = expenseWhere(user.organizationId!, start, end);
+  const [rows, total] = await Promise.all([
+    prisma.expense.findMany({ where, orderBy: [{ incurredAt: "desc" }, { createdAt: "desc" }], skip: request.skip, take: request.take }),
+    prisma.expense.count({ where }),
+  ]);
+  return toPaginated(rows.map(serializeExpense), total, request);
+}
+
+/** Streams every expense in the range in batches, for CSV export. */
+export async function* iterateExpenses(start?: Date, end?: Date) {
+  const user = await requirePermission("expenses:read");
+  const where = expenseWhere(user.organizationId!, start, end);
+  yield* iterateInBatches(async (skip, take) => {
+    const rows = await prisma.expense.findMany({ where, orderBy: [{ incurredAt: "desc" }, { id: "asc" }], skip, take });
+    return rows.map(serializeExpense);
+  });
 }
 
 type MonthlyTotalRow = { month: string; total: string | number | null };

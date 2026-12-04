@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { toPageRequest, toPaginated, type PageRequest } from "@/lib/pagination";
 import { NotFoundError } from "@/lib/domainErrors";
 import { requirePermission } from "@/lib/permissions";
 import { createNotification } from "@/services/notification";
@@ -22,10 +23,21 @@ function serialize(dr: any): DamageReportDTO {
   };
 }
 
-export async function listDamageReports() {
+/** Open reports first, newest first, one page at a time. */
+export async function listDamageReports(request: PageRequest = toPageRequest()) {
   const user = await requirePermission("damage:read");
-  const rows = await prisma.damageReport.findMany({ where: { organizationId: user.organizationId! }, include: { inventoryItem: true } });
-  return rows.map(serialize);
+  const where = { organizationId: user.organizationId! };
+  const [rows, total] = await Promise.all([
+    prisma.damageReport.findMany({
+      where,
+      orderBy: [{ resolved: "asc" }, { reportDate: "desc" }],
+      skip: request.skip,
+      take: request.take,
+      include: { inventoryItem: { select: { name: true, sku: true } } },
+    }),
+    prisma.damageReport.count({ where }),
+  ]);
+  return toPaginated(rows.map(serialize), total, request);
 }
 
 export async function getDamageReport(id: string) {

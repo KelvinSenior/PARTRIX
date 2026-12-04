@@ -10,9 +10,11 @@ import TeamMembersPanel from "@/components/settings/TeamMembersPanel";
 import LogoutButton from "@/components/auth/LogoutButton";
 import SettingsRefreshButton from "@/components/settings/SettingsRefreshButton";
 import AuditLogPanel from "@/components/settings/AuditLogPanel";
+import Pagination from "@/components/ui/Pagination";
+import { parsePageParams } from "@/lib/pagination";
 import { hasPermission } from "@/lib/rolePolicy";
 
-export default async function SettingsPage() {
+export default async function SettingsPage({ searchParams }: { searchParams: Promise<{ auditPage?: string }> }) {
   const user = await getCurrentTenantUser();
 
   if (!user) {
@@ -23,7 +25,9 @@ export default async function SettingsPage() {
   const canManageSettings = hasPermission(user.role, "settings:manage");
   const canManageMembers = hasPermission(user.role, "members:manage");
   const canReadAudit = hasPermission(user.role, "audit:read");
-  const activityLogs = canReadAudit ? await listActivityLogs() : [];
+  const auditPage = canReadAudit
+    ? await listActivityLogs(parsePageParams(await searchParams, { pageKey: "auditPage", defaultPageSize: 50 }))
+    : null;
 
   return (
     <AppShell user={user} showFab={false}>
@@ -73,7 +77,12 @@ export default async function SettingsPage() {
             </div>
 
             <div className="mt-5">
-              <AuditLogPanel logs={activityLogs} />
+              <AuditLogPanel logs={auditPage?.items ?? []} />
+              {auditPage ? (
+                <div className="mt-4">
+                  <Pagination currentPage={auditPage.page} totalPages={auditPage.pageCount} totalItems={auditPage.total} basePath="/settings" pageKey="auditPage" label="Audit log pages" />
+                </div>
+              ) : null}
             </div>
           </section> : null}
         </div>

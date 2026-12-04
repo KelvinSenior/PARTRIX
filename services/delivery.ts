@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { InvalidOperationError, NotFoundError } from "@/lib/domainErrors";
 import { runSerializable } from "@/lib/transactions";
+import { toPageRequest, toPaginated, type PageRequest, type Paginated } from "@/lib/pagination";
 import type { Prisma } from "@/app/generated/prisma";
 import { requirePermission } from "@/lib/permissions";
 import { getOrganizationSettings } from "@/services/settings";
@@ -142,16 +143,22 @@ export async function createDelivery(payload: DeliveryPayload): Promise<Delivery
   return serialize(delivery);
 }
 
-export async function listDeliveries(): Promise<DeliveryDTO[]> {
+export async function listDeliveries(request: PageRequest = toPageRequest()): Promise<Paginated<DeliveryDTO>> {
   const user = await requirePermission("deliveries:read");
+  const where = { organizationId: user.organizationId! };
 
-  const deliveries = await prisma.delivery.findMany({
-    where: { organizationId: user.organizationId! },
-    orderBy: { scheduledAt: "desc" },
-    include,
-  });
+  const [deliveries, total] = await Promise.all([
+    prisma.delivery.findMany({
+      where,
+      orderBy: { scheduledAt: "desc" },
+      skip: request.skip,
+      take: request.take,
+      include,
+    }),
+    prisma.delivery.count({ where }),
+  ]);
 
-  return deliveries.map(serialize);
+  return toPaginated(deliveries.map(serialize), total, request);
 }
 
 export async function getDelivery(id: string): Promise<DeliveryDTO | null> {

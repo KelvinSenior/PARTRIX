@@ -7,13 +7,16 @@ import PageHeader from "@/components/layout/PageHeader";
 import { listDamageReports } from "@/services/damage";
 import DamageCard from "@/components/damage/DamageCard";
 import { EmptyState } from "@/components/ui";
+import Pagination from "@/components/ui/Pagination";
+import { parsePageParams } from "@/lib/pagination";
 import { appBtnPrimary } from "@/lib/appStyles";
 
-export default async function DamagePage() {
+export default async function DamagePage({ searchParams }: { searchParams: Promise<{ page?: string }> }) {
   const user = await getCurrentTenantUser();
   if (!user) redirect("/login");
 
-  const items = await listDamageReports();
+  const result = await listDamageReports(parsePageParams(await searchParams, { defaultPageSize: 20 }));
+  const items = result.items;
 
   return (
     <AppShell user={user} fabHref="/damage/add" fabLabel="New report">
@@ -46,6 +49,7 @@ export default async function DamagePage() {
           ))}
         </div>
       )}
+      <Pagination currentPage={result.page} totalPages={result.pageCount} totalItems={result.total} basePath="/damage" label="Damage report pages" />
     </AppShell>
   );
 }

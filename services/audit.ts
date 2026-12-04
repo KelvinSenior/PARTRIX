@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { toPageRequest, toPaginated, type PageRequest, type Paginated } from "@/lib/pagination";
 import { requirePermission } from "@/lib/permissions";
 
 export interface ActivityLogParams {
@@ -43,17 +44,22 @@ export async function logActivity(params: ActivityLogParams): Promise<void> {
   });
 }
 
-export async function listActivityLogs(): Promise<ActivityLogDTO[]> {
+export async function listActivityLogs(request: PageRequest = toPageRequest({}, 50)): Promise<Paginated<ActivityLogDTO>> {
   const user = await requirePermission("audit:read");
+  const where = { organizationId: user.organizationId! };
 
-  const logs = await prisma.activityLog.findMany({
-    where: { organizationId: user.organizationId! },
-    orderBy: { createdAt: "desc" },
-    take: 200,
-    include: { user: true },
-  });
+  const [logs, total] = await Promise.all([
+    prisma.activityLog.findMany({
+      where,
+      orderBy: { createdAt: "desc" },
+      skip: request.skip,
+      take: request.take,
+      include: { user: { select: { name: true, email: true } } },
+    }),
+    prisma.activityLog.count({ where }),
+  ]);
 
-  return logs.map((log) => {
+  return toPaginated(logs.map((log) => {
     let details: Record<string, unknown> = {};
     if (typeof log.details === "string") {
       try {
@@ -77,5 +83,5 @@ export async function listActivityLogs(): Promise<ActivityLogDTO[]> {
       level: log.level,
       createdAt: log.createdAt.toISOString(),
     };
-  });
+  }), total, request);
 }

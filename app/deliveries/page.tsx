@@ -8,11 +8,14 @@ import { redirect } from "next/navigation";
 import { appBtnPrimary } from "@/lib/appStyles";
 import { Plus } from "lucide-react";
 import { EmptyState } from "@/components/ui";
+import Pagination from "@/components/ui/Pagination";
+import { parsePageParams } from "@/lib/pagination";
 
-export default async function DeliveriesPage() {
+export default async function DeliveriesPage({ searchParams }: { searchParams: Promise<{ page?: string }> }) {
   const user = await getCurrentTenantUser();
   if (!user) redirect("/login");
-  const deliveries = await listDeliveries();
+  const result = await listDeliveries(parsePageParams(await searchParams, { defaultPageSize: 24 }));
+  const deliveries = result.items;
 
   return (
     <AppShell user={user} fabHref="/deliveries/add" fabLabel="New delivery">
@@ -45,6 +48,7 @@ export default async function DeliveriesPage() {
           ))}
         </div>
       )}
+      <Pagination currentPage={result.page} totalPages={result.pageCount} totalItems={result.total} basePath="/deliveries" label="Deliveries pages" />
     </AppShell>
   );
 }

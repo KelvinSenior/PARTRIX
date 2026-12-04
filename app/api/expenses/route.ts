@@ -3,7 +3,8 @@ import { getAuthenticatedUser } from "@/lib/apiAuth";
 import { apiError, apiErrorFromException } from "@/lib/apiErrors";
 import { expensePayloadSchema, parseFinanceDateRange } from "@/lib/financeValidation";
 import { hasPermission } from "@/lib/rolePolicy";
-import { recordExpense, listExpenses } from "@/services/finance";
+import { recordExpense, listExpensesPage } from "@/services/finance";
+import { parsePageParams } from "@/lib/pagination";
 
 export async function GET(request: Request) {
   const user = await getAuthenticatedUser();
@@ -14,8 +15,12 @@ export async function GET(request: Request) {
   const range = parseFinanceDateRange(url.searchParams.get("start"), url.searchParams.get("end"));
   if (!range.success) return apiError("Invalid date range.", 400, { fields: range.error.flatten().fieldErrors });
 
-  const expenses = await listExpenses(range.start, range.end);
-  return NextResponse.json({ expenses });
+  try {
+    const result = await listExpensesPage(range.start, range.end, parsePageParams(url.searchParams));
+    return NextResponse.json({ expenses: result.items, total: result.total, page: result.page, pageSize: result.pageSize, pageCount: result.pageCount });
+  } catch (error) {
+    return apiErrorFromException(error, "Expenses could not be loaded.");
+  }
 }
 
 export async function POST(request: Request) {

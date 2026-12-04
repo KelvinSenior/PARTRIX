@@ -1,15 +1,20 @@
 import { NextResponse } from "next/server";
 import { createDamageReport, listDamageReports } from "@/services/damage";
+import { parsePageParams } from "@/lib/pagination";
 import { createDamageSchema } from "@/lib/damageValidation";
 import { getAuthenticatedUser } from "@/lib/apiAuth";
 import { apiError, apiErrorFromException, validationError } from "@/lib/apiErrors";
 
-export async function GET() {
+export async function GET(request: Request) {
   const user = await getAuthenticatedUser();
   if (!user) return apiError("Authentication required.", 401);
 
-  const rows = await listDamageReports();
-  return NextResponse.json({ items: rows });
+  try {
+    const result = await listDamageReports(parsePageParams(new URL(request.url).searchParams));
+    return NextResponse.json(result);
+  } catch (error) {
+    return apiErrorFromException(error, "Damage reports could not be loaded.");
+  }
 }
 
 export async function POST(request: Request) {

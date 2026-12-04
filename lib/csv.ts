@@ -28,3 +28,40 @@ export function csvHeaders(filename: string) {
     "Cache-Control": "no-store",
   };
 }
+
+/** Streams a CSV document row by row, so large exports never sit in memory at once. */
+export function csvStream(header: string[], rows: AsyncIterable<unknown[]>): ReadableStream<Uint8Array> {
+  const encoder = new TextEncoder();
+  const iterator = rows[Symbol.asyncIterator]();
+  let headerSent = false;
+
+  return new ReadableStream<Uint8Array>({
+    async pull(controller) {
+      if (!headerSent) {
+        headerSent = true;
+        // UTF-8 BOM so Excel opens non-ASCII names correctly.
+        controller.enqueue(encoder.encode(`\uFEFF${header.join(",")}`));
+        return;
+      }
+      try {
+        const chunk: string[] = [];
+        for (let index = 0; index < 500; index += 1) {
+          const next = await iterator.next();
+          if (next.done) {
+            if (chunk.length) controller.enqueue(encoder.encode(chunk.join("")));
+            controller.close();
+            return;
+          }
+          chunk.push(`\r\n${csvRow(next.value)}`);
+        }
+        controller.enqueue(encoder.encode(chunk.join("")));
+      } catch (error) {
+        console.error("[csv] Export failed while streaming", error);
+        controller.error(error);
+      }
+    },
+    async cancel() {
+      await iterator.return?.();
+    },
+  });
+}
