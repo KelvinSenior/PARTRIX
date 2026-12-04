@@ -1,12 +1,14 @@
+import { existsSync } from "node:fs";
+import path from "node:path";
 import Link from "next/link";
 import Image from "next/image";
+import type { LucideIcon } from "lucide-react";
 import {
   ArrowRight,
   BarChart3,
   CalendarDays,
   Check,
   CreditCard,
-  Image as ImageIcon,
   Package,
   Truck,
   Users,
@@ -155,56 +157,86 @@ const structuredData = {
     "Partrix helps rental businesses manage inventory, bookings, customers, payments, deliveries, and daily operations from one platform.",
 };
 
-function ScreenshotPlaceholder({
+/** Screenshots present in public/screenshots, checked once when the (static) page is built. */
+function hasScreenshot(name: string) {
+  try {
+    return existsSync(path.join(process.cwd(), "public", "screenshots", name));
+  } catch {
+    return false;
+  }
+}
+
+/** Product-style panel used when a section has no screenshot yet. */
+function FeatureIllustration({ icon: Icon, label, rows, className = "" }: { icon: LucideIcon; label: string; rows: string[]; className?: string }) {
+  return (
+    <figure aria-label={label} className={`relative flex min-h-72 items-center justify-center overflow-hidden border border-slate-200 px-5 py-10 sm:min-h-96 sm:px-10 ${className}`}>
+      <div aria-hidden className="absolute -right-16 -top-16 h-56 w-56 rounded-full bg-cyan-200/40 blur-3xl" />
+      <div aria-hidden className="absolute -bottom-20 -left-10 h-56 w-56 rounded-full bg-blue-200/40 blur-3xl" />
+      <div className="relative w-full max-w-md rounded-2xl border border-slate-200 bg-white shadow-[0_24px_60px_rgba(15,23,42,0.12)]">
+        <div className="flex items-center gap-1.5 border-b border-slate-100 px-4 py-3" aria-hidden>
+          <span className="h-2.5 w-2.5 rounded-full bg-rose-300" />
+          <span className="h-2.5 w-2.5 rounded-full bg-amber-300" />
+          <span className="h-2.5 w-2.5 rounded-full bg-emerald-300" />
+        </div>
+        <div className="p-5">
+          <div className="flex items-center gap-3">
+            <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-cyan-100 text-cyan-800">
+              <Icon className="h-5 w-5" aria-hidden />
+            </span>
+            <figcaption className="text-sm font-semibold text-[#0B1020]">{label}</figcaption>
+          </div>
+          <ul className="mt-5 space-y-2.5">
+            {rows.map((row, index) => (
+              <li key={row} className="flex items-center gap-3 rounded-xl border border-slate-100 bg-slate-50 px-3 py-2.5">
+                <Check className="h-4 w-4 shrink-0 text-cyan-700" aria-hidden />
+                <span className="flex-1 text-sm text-slate-700">{row}</span>
+                <span aria-hidden className="h-2 rounded-full bg-cyan-200" style={{ width: `${36 - index * 8}px` }} />
+              </li>
+            ))}
+          </ul>
+        </div>
+      </div>
+    </figure>
+  );
+}
+
+function ProductVisual({
   name,
   label,
   className = "",
+  preload = false,
+  fallback,
 }: {
   name: string;
   label: string;
   className?: string;
+  preload?: boolean;
+  fallback: { icon: LucideIcon; rows: string[] };
 }) {
-  const assetPath = `/screenshots/${name}`;
-  const screenshotExists =
-    name === "overview.png" || name === "inventory.png" || name === "bookings.png";
-
-  if (screenshotExists) {
-    return (
-      <figure className={`relative min-h-72 overflow-hidden sm:min-h-96 ${className}`}>
-        <Image
-          src={assetPath}
-          alt={label}
-          fill
-          sizes="(max-width: 1024px) 100vw, 50vw"
-          className="object-contain"
-          preload={name === "overview.png"}
-        />
-      </figure>
-    );
+  if (!hasScreenshot(name)) {
+    return <FeatureIllustration icon={fallback.icon} label={label} rows={fallback.rows} className={className} />;
   }
 
   return (
-    <figure
-      role="img"
-      aria-label={`${label} screenshot placeholder. Add the screenshot at public${assetPath}.`}
-      data-screenshot-placeholder={name}
-      className={`flex min-h-72 items-center justify-center border border-dashed border-slate-300 bg-slate-100 px-6 py-12 text-center sm:min-h-96 ${className}`}
-    >
-      <figcaption className="max-w-sm">
-        <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-white text-slate-500 shadow-sm">
-          <ImageIcon className="h-5 w-5" aria-hidden />
-        </span>
-        <span className="mt-5 block text-base font-semibold text-slate-800">
-          {label} screenshot
-        </span>
-        <span className="mt-2 block text-sm leading-6 text-slate-600">
-          Screenshot placeholder — replace with your real Partrix screenshot.
-        </span>
-        <code className="mt-3 block text-xs text-slate-600">public{assetPath}</code>
-      </figcaption>
+    <figure className={`relative min-h-72 overflow-hidden sm:min-h-96 ${className}`}>
+      <Image
+        src={`/screenshots/${name}`}
+        alt={label}
+        fill
+        sizes="(max-width: 1024px) 100vw, 50vw"
+        className="object-contain"
+        preload={preload}
+      />
     </figure>
   );
 }
+
+const sectionIcons: Record<string, LucideIcon> = {
+  inventory: Package,
+  bookings: CalendarDays,
+  payments: CreditCard,
+  logistics: Truck,
+};
 
 export default function LandingPage() {
   return (
@@ -295,10 +327,12 @@ export default function LandingPage() {
             </li>
           </ul>
         </div>
-        <ScreenshotPlaceholder
+        <ProductVisual
           name="overview.png"
           label="Partrix product overview"
           className="min-h-80 rounded-xl border-slate-300 bg-white sm:min-h-[440px]"
+          preload
+          fallback={{ icon: BarChart3, rows: ["Bookings and availability", "Payments and deposits", "Deliveries and returns"] }}
         />
       </section>
 
@@ -370,10 +404,11 @@ export default function LandingPage() {
                   ))}
                 </ul>
               </div>
-              <ScreenshotPlaceholder
+              <ProductVisual
                 name={feature.screenshot}
                 label={`${feature.eyebrow} in Partrix`}
                 className="rounded-xl bg-[#F7F8FA] sm:min-h-[400px]"
+                fallback={{ icon: sectionIcons[feature.id] ?? Package, rows: feature.benefits }}
               />
             </div>
           </article>
