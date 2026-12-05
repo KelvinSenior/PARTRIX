@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useVisibleInterval } from "@/hooks/useVisibleInterval";
 import { NOTIFICATIONS_UNREAD_EVENT } from "@/lib/appEvents";
 import { Bell, CheckCheck } from "lucide-react";
@@ -52,6 +52,23 @@ export default function NotificationBell() {
   useVisibleInterval(loadNotifications, 60_000);
 
   const badge = useMemo(() => (unreadCount > 99 ? "99+" : String(unreadCount)), [unreadCount]);
+  const rootRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const onPointer = (event: PointerEvent) => {
+      if (!rootRef.current?.contains(event.target as Node)) setOpen(false);
+    };
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setOpen(false);
+    };
+    document.addEventListener("pointerdown", onPointer);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("pointerdown", onPointer);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
 
   async function markAllRead() {
     await fetch("/api/notifications", {
@@ -67,27 +84,29 @@ export default function NotificationBell() {
   }
 
   return (
-    <div className="relative">
+    <div ref={rootRef} className="relative">
       <button
         type="button"
         onClick={() => setOpen((current) => !current)}
-        className="relative inline-flex h-11 w-11 items-center justify-center rounded-xl border border-slate-300 bg-white/80 text-slate-700 transition hover:bg-slate-50 dark:border-cyan-200/15 dark:bg-white/5 dark:text-zinc-200 dark:hover:bg-white/10"
-        aria-label="Notifications"
+        className="relative inline-flex h-10 w-10 items-center justify-center rounded-xl text-slate-600 transition hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-white/10 dark:hover:text-white"
+        aria-label={unreadCount > 0 ? `Notifications, ${unreadCount} unread` : "Notifications"}
+        aria-expanded={open}
+        aria-haspopup="dialog"
       >
-        <Bell className="h-5 w-5" />
+        <Bell className="h-5 w-5" aria-hidden />
         {unreadCount > 0 ? (
-          <span className="absolute -right-1 -top-1 min-w-5 rounded-full bg-rose-500 px-1.5 py-0.5 text-[10px] font-bold text-white">
+          <span className="absolute right-1 top-1 min-w-[18px] rounded-full bg-rose-500 px-1 text-center text-[10px] font-bold leading-[18px] text-white ring-2 ring-white dark:ring-slate-950">
             {badge}
           </span>
         ) : null}
       </button>
 
       {open ? (
-        <div className="fixed inset-x-3 top-[calc(env(safe-area-inset-top)+4.5rem)] z-50 flex max-h-[calc(100dvh-env(safe-area-inset-top)-5rem)] flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl dark:border-cyan-200/10 dark:bg-[#050816] sm:absolute sm:left-auto sm:right-0 sm:top-13 sm:max-h-none sm:w-[min(92vw,380px)]">
+        <div className="animate-rise fixed inset-x-3 top-[calc(env(safe-area-inset-top)+3.75rem)] z-50 flex max-h-[calc(100dvh-env(safe-area-inset-top)-5rem)] flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl [animation-duration:150ms] dark:border-white/10 dark:bg-slate-900 sm:absolute sm:left-auto sm:right-0 sm:top-12 sm:max-h-none sm:w-[380px]">
           <div className="flex items-center justify-between gap-3 border-b border-slate-200 px-4 py-3 dark:border-white/10">
             <div>
               <p className="text-sm font-semibold text-slate-900 dark:text-white">Notifications</p>
-              <p className="text-xs text-slate-500 dark:text-zinc-400">{unreadCount} unread</p>
+              <p className="text-xs text-slate-500 dark:text-slate-400">{unreadCount} unread</p>
             </div>
             <button
               type="button"

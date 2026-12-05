@@ -70,7 +70,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
           {canReadAudit ? <section className={`${appCard} h-full w-full`}>
             <div className="flex items-center justify-between gap-3">
               <div>
-                <p className="text-xs uppercase tracking-[0.22em] text-cyan-200/75">Audit log</p>
+                <p className="text-xs uppercase tracking-wider text-cyan-200/75">Audit log</p>
                 <h3 className="mt-2 text-lg font-semibold text-slate-900 dark:text-white">Recent activity</h3>
               </div>
               <SettingsRefreshButton />

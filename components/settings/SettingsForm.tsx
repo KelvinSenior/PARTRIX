@@ -38,7 +38,7 @@ function CollapsibleSection({
   const [open, setOpen] = useState(defaultOpen);
 
   return (
-    <section className="rounded-3xl border border-slate-200/80 bg-white/90 p-4 shadow-[0_10px_34px_rgba(15,23,42,0.08)] dark:border-white/10 dark:bg-slate-950/50 dark:shadow-none sm:p-5">
+    <section className="rounded-2xl border border-slate-200/80 bg-white/90 p-4 shadow-[0_10px_34px_rgba(15,23,42,0.08)] dark:border-white/10 dark:bg-slate-950/50 dark:shadow-none sm:p-5">
       <button
         type="button"
         onClick={() => setOpen((current) => !current)}

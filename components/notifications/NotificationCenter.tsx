@@ -112,7 +112,7 @@ export default function NotificationCenter() {
 
   return (
     <div className="space-y-4">
-      <section className="sticky top-4 z-20 rounded-3xl border border-slate-200 bg-white/95 p-4 shadow-sm backdrop-blur-xl dark:border-cyan-200/10 dark:bg-[#050816]/90">
+      <section className="sticky top-4 z-20 rounded-2xl border border-slate-200 bg-white/95 p-4 shadow-sm backdrop-blur-xl dark:border-cyan-200/10 dark:bg-[#050816]/90">
         <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_auto_auto_auto]">
           <div className="flex items-center gap-2">
             <div className="relative flex-1">
@@ -159,7 +159,7 @@ export default function NotificationCenter() {
 
       </section>
 
-      <section className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm dark:border-cyan-200/10 dark:bg-white/4.5">
+      <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-cyan-200/10 dark:bg-white/4.5">
         <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4 dark:border-white/10">
           <div>
             <p className="text-sm font-semibold text-slate-900 dark:text-white">{total} notifications</p>

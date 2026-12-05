@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { appBtnPrimary, appCard, appInput } from "@/lib/appStyles";
+import { appAlertError, appAlertSuccess, appBtnPrimary, appCard, appInput, appLabel, appTextarea } from "@/lib/appStyles";
 import type { PaymentMethod } from "@/types/finance";
 import type { SettingsDTO } from "@/types/settings";
 
@@ -72,79 +72,77 @@ export default function BookingPaymentForm({ bookingId, settings }: { bookingId:
   }
 
   return (
-    <section id="booking-payment" className={`${appCard} scroll-mt-24 p-6`}>
-      <div className="mb-5">
-        <h3 className="text-lg font-semibold text-slate-900 dark:text-white">Record payment</h3>
-        <p className="mt-1 text-sm text-slate-600 dark:text-zinc-400">Log a payment, deposit, or refund for this booking.</p>
+    <section id="booking-payment" className={`${appCard} scroll-mt-24`} aria-labelledby="booking-payment-heading">
+      <div className="mb-4">
+        <h2 id="booking-payment-heading" className="text-base font-semibold text-slate-900 dark:text-white">Record payment</h2>
+        <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">A rental payment, deposit or refund for this booking.</p>
       </div>
-      <form onSubmit={submit} className="space-y-4">
-        <div className="grid gap-3 sm:grid-cols-2">
-          <input
-            type="number"
-            min="0"
-            step="0.01"
-            placeholder="Amount"
-            value={amount || ""}
-            onChange={(e) => setAmount(Number(e.target.value))}
-            className={appInput}
-          />
-          <select
-            value={type}
-            onChange={(e) => setType(e.target.value)}
-            className={appInput}
-          >
-            {paymentTypes.map((option) => (
-              <option key={option.value} value={option.value}>{option.label}</option>
-            ))}
-          </select>
+      <form onSubmit={submit} className="space-y-3">
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-1 2xl:grid-cols-2">
+          <label className={appLabel}>
+            Amount
+            <input
+              type="number"
+              inputMode="decimal"
+              min="0"
+              step="0.01"
+              placeholder="0.00"
+              value={amount || ""}
+              onChange={(e) => setAmount(Number(e.target.value))}
+              className={`${appInput} mt-1.5`}
+            />
+          </label>
+          <label className={appLabel}>
+            Type
+            <select value={type} onChange={(e) => setType(e.target.value)} className={`${appInput} mt-1.5`}>
+              {paymentTypes.map((option) => (
+                <option key={option.value} value={option.value}>{option.label}</option>
+              ))}
+            </select>
+          </label>
+          <label className={appLabel}>
+            Method
+            <select value={method} onChange={(e) => setMethod(e.target.value)} className={`${appInput} mt-1.5`}>
+              {enabledMethods.map((option) => (
+                <option key={option.value} value={option.value}>{option.label}</option>
+              ))}
+            </select>
+          </label>
+          <label className={appLabel}>
+            Reference {settings.payment.requireTransactionReference ? null : <span className="font-normal text-slate-400">(optional)</span>}
+            <input
+              type="text"
+              placeholder="e.g. MoMo or bank reference"
+              value={reference}
+              onChange={(e) => setReference(e.target.value)}
+              className={`${appInput} mt-1.5`}
+              required={settings.payment.requireTransactionReference}
+            />
+          </label>
         </div>
 
-        <div className="grid gap-3 sm:grid-cols-2">
-          <select
-            value={method}
-            onChange={(e) => setMethod(e.target.value)}
-            className={appInput}
-          >
-            {enabledMethods.map((option) => (
-              <option key={option.value} value={option.value}>{option.label}</option>
-            ))}
-          </select>
-          <input
-            type="text"
-            placeholder={settings.payment.requireTransactionReference ? "Reference required" : "Reference (optional)"}
-            value={reference}
-            onChange={(e) => setReference(e.target.value)}
-            className={appInput}
-            required={settings.payment.requireTransactionReference}
-          />
-        </div>
-
-        <div>
+        <label className={appLabel}>
+          Notes <span className="font-normal text-slate-400">(optional)</span>
           <textarea
-            rows={3}
-            placeholder="Notes (optional)"
+            rows={2}
             value={notes}
             onChange={(e) => setNotes(e.target.value)}
-            className={`${appInput} min-h-[104px] resize-none`}
+            className={`${appTextarea} mt-1.5 resize-none`}
           />
-        </div>
+        </label>
 
         {message ? (
-          <div className="rounded-2xl border border-emerald-300/70 bg-emerald-50 p-3 text-sm text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-200">
-            {message}
-          </div>
+          <div role="status" className={appAlertSuccess}>{message}</div>
         ) : null}
 
         {error ? (
-          <div className="rounded-2xl border border-rose-300/70 bg-rose-50 p-3 text-sm text-rose-700 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-200">
-            {error}
-          </div>
+          <div role="alert" className={appAlertError}>{error}</div>
         ) : null}
 
         <button
           type="submit"
           disabled={loading || amount <= 0}
-          className={`${appBtnPrimary} w-full ${loading || amount <= 0 ? "opacity-50 cursor-not-allowed" : ""}`}
+          className={`${appBtnPrimary} w-full`}
         >
           {loading ? "Recording..." : "Record payment"}
         </button>

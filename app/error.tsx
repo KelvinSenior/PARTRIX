@@ -15,8 +15,8 @@ export default function GlobalError({ error, reset }: GlobalErrorProps) {
 
   return (
     <main className="min-h-screen bg-zinc-100 px-4 py-10 text-center dark:bg-zinc-950">
-      <div className="mx-auto max-w-xl rounded-[32px] border border-zinc-200/80 bg-white/95 p-10 shadow-sm dark:border-zinc-800/80 dark:bg-zinc-950">
-        <p className="text-sm uppercase tracking-[0.3em] text-zinc-500 dark:text-zinc-400">Something went wrong</p>
+      <div className="mx-auto max-w-xl rounded-2xl border border-zinc-200/80 bg-white/95 p-10 shadow-sm dark:border-zinc-800/80 dark:bg-zinc-950">
+        <p className="text-sm uppercase tracking-wider text-zinc-500 dark:text-zinc-400">Something went wrong</p>
         <h1 className="mt-4 text-3xl font-semibold text-zinc-950 dark:text-zinc-50">Unable to load this page</h1>
         <p className="mt-3 text-sm text-zinc-600 dark:text-zinc-400">An unexpected error occurred while rendering the page. Please refresh or return to safety.</p>
         <div className="mt-8 flex flex-wrap justify-center gap-3">

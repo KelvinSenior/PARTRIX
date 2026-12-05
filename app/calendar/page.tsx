@@ -56,7 +56,7 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
   const agendaDays = calendar.weeks.flat().filter((day) => day.inMonth && (eventCount(day) > 0 || day.isToday));
 
   return (
-    <AppShell user={user} fabHref="/bookings#new-booking" fabLabel="New booking">
+    <AppShell user={user} fabHref="/bookings/new" fabLabel="New booking">
       <PageHeader
         eyebrow="Schedule"
         title="Availability calendar"
@@ -89,7 +89,7 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
 
           {/* Month grid (tablet and up) */}
           <div className="hidden md:block">
-            <div className="grid grid-cols-7 gap-2 pb-2 text-center text-xs font-semibold uppercase tracking-[0.18em] text-slate-500 dark:text-zinc-500">
+            <div className="grid grid-cols-7 gap-2 pb-2 text-center text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-zinc-500">
               {weekdayLabels.map((label) => <div key={label}>{label}</div>)}
             </div>
             <div className="grid grid-cols-7 gap-2">

@@ -22,15 +22,15 @@ export default async function ProfilePage() {
           <h2 className="text-lg font-semibold text-slate-900 dark:text-white">Account</h2>
           <dl className="mt-4 space-y-4 text-sm">
             <div>
-              <dt className="text-xs uppercase tracking-[0.2em] text-slate-500 dark:text-zinc-500">Name</dt>
+              <dt className="text-xs uppercase tracking-wider text-slate-500 dark:text-zinc-500">Name</dt>
               <dd className="mt-1 text-base font-semibold text-slate-900 dark:text-white">{user.name ?? "—"}</dd>
             </div>
             <div>
-              <dt className="text-xs uppercase tracking-[0.2em] text-slate-500 dark:text-zinc-500">Email</dt>
+              <dt className="text-xs uppercase tracking-wider text-slate-500 dark:text-zinc-500">Email</dt>
               <dd className="mt-1 break-all text-base font-semibold text-slate-900 dark:text-white">{user.email}</dd>
             </div>
             <div>
-              <dt className="text-xs uppercase tracking-[0.2em] text-slate-500 dark:text-zinc-500">Role</dt>
+              <dt className="text-xs uppercase tracking-wider text-slate-500 dark:text-zinc-500">Role</dt>
               <dd className="mt-1 text-base font-semibold capitalize text-slate-900 dark:text-white">{user.role.toLowerCase()}</dd>
             </div>
           </dl>

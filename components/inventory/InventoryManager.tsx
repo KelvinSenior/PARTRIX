@@ -463,9 +463,9 @@ export default function InventoryManager({
 
   return (
     <div className="flex w-full flex-col gap-5">
-      <section className="flex flex-col gap-5 rounded-2xl border border-cyan-200/10 bg-white/[0.04] p-5 shadow-[0_8px_32px_rgba(2,6,23,0.35)] backdrop-blur-xl sm:rounded-3xl sm:p-6 lg:flex-row lg:items-end lg:justify-between">
+      <section className="flex flex-col gap-5 rounded-2xl border border-cyan-200/10 bg-white/[0.04] p-5 shadow-[0_8px_32px_rgba(2,6,23,0.35)] backdrop-blur-xl sm:rounded-2xl sm:p-6 lg:flex-row lg:items-end lg:justify-between">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-[0.24em] text-cyan-200/75">
+          <p className="text-xs font-semibold uppercase tracking-wider text-cyan-200/75">
             Inventory
           </p>
           <h1 className="mt-3 text-3xl font-semibold text-slate-900 dark:text-white">
@@ -525,7 +525,7 @@ export default function InventoryManager({
             className="rounded-2xl border border-cyan-200/10 bg-white/[0.04] p-5 backdrop-blur-xl"
           >
             <div className="flex items-center justify-between gap-3">
-              <p className="text-xs font-semibold uppercase tracking-[0.2em] text-slate-500 dark:text-zinc-500">
+              <p className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-zinc-500">
                 {metric.label}
               </p>
               <metric.icon className="h-4 w-4 text-slate-500 dark:text-zinc-500" />
@@ -537,7 +537,7 @@ export default function InventoryManager({
         ))}
       </section>
 
-      <section className="rounded-2xl border border-cyan-200/10 bg-white/[0.04] p-4 backdrop-blur-xl sm:rounded-3xl sm:p-5">
+      <section className="rounded-2xl border border-cyan-200/10 bg-white/[0.04] p-4 backdrop-blur-xl sm:rounded-2xl sm:p-5">
         <div className="flex items-center gap-2 sm:gap-3">
           <label className="relative block min-w-0 flex-1">
             <span className="sr-only">Search by name, SKU, or category</span>
@@ -698,12 +698,12 @@ export default function InventoryManager({
             {Array.from({ length: 6 }).map((_, index) => (
               <div
                 key={index}
-                className="h-72 animate-pulse rounded-3xl border border-zinc-200 bg-zinc-100 dark:border-zinc-800 dark:bg-zinc-900"
+                className="h-72 animate-pulse rounded-2xl border border-zinc-200 bg-zinc-100 dark:border-zinc-800 dark:bg-zinc-900"
               />
             ))}
           </div>
         ) : data.items.length === 0 ? (
-          <div className="flex min-h-[320px] flex-col items-center justify-center rounded-3xl border border-dashed border-zinc-300 bg-white p-8 text-center dark:border-zinc-800 dark:bg-zinc-950">
+          <div className="flex min-h-[320px] flex-col items-center justify-center rounded-2xl border border-dashed border-zinc-300 bg-white p-8 text-center dark:border-zinc-800 dark:bg-zinc-950">
             <Package className="h-10 w-10 text-zinc-400" />
             <h2 className="mt-4 text-xl font-semibold text-zinc-950 dark:text-zinc-50">
               No inventory items found
@@ -725,7 +725,7 @@ export default function InventoryManager({
             {data.items.map((item) => (
               <article
                 key={item.id}
-                className="overflow-hidden rounded-3xl border border-zinc-200 bg-white shadow-sm dark:border-zinc-800 dark:bg-zinc-950"
+                className="overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-sm dark:border-zinc-800 dark:bg-zinc-950"
               >
                 <div className="aspect-[16/10] bg-zinc-100 dark:bg-zinc-900">
                   {item.imageUrl ? (
@@ -742,7 +742,7 @@ export default function InventoryManager({
                 <div className="space-y-5 p-5">
                   <div className="flex items-start justify-between gap-4">
                     <div>
-                      <p className="text-xs font-semibold uppercase tracking-[0.2em] text-slate-500 dark:text-zinc-500">
+                      <p className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-zinc-500">
                         {item.sku}
                       </p>
                       <h2 className="mt-2 text-xl font-semibold text-slate-900 dark:text-zinc-50">
@@ -773,7 +773,7 @@ export default function InventoryManager({
                         key={label}
                         className="rounded-xl bg-zinc-50 p-3 dark:bg-zinc-900"
                       >
-                        <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-500 dark:text-zinc-500">
+                        <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-zinc-500">
                           {label}
                         </p>
                         <p className="mt-2 text-lg font-semibold text-slate-900 dark:text-zinc-50">
@@ -836,10 +836,10 @@ export default function InventoryManager({
 
       {isEditorOpen ? (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 px-4 py-6">
-          <div className="max-h-full w-full max-w-5xl overflow-y-auto rounded-3xl border border-zinc-200 bg-white shadow-2xl dark:border-zinc-800 dark:bg-zinc-950">
+          <div className="max-h-full w-full max-w-5xl overflow-y-auto rounded-2xl border border-zinc-200 bg-white shadow-2xl dark:border-zinc-800 dark:bg-zinc-950">
             <div className="sticky top-0 z-10 flex items-center justify-between gap-4 border-b border-zinc-200 bg-white/95 p-5 backdrop-blur dark:border-zinc-800 dark:bg-zinc-950/95">
               <div>
-                <p className="text-xs font-semibold uppercase tracking-[0.2em] text-zinc-500">
+                <p className="text-xs font-semibold uppercase tracking-wider text-zinc-500">
                   {editingItem ? "Edit item" : "Add item"}
                 </p>
                 <h2 className="mt-1 text-xl font-semibold text-zinc-950 dark:text-zinc-50">
@@ -896,7 +896,7 @@ export default function InventoryManager({
                 </label>
 
                 <div className="rounded-2xl border border-zinc-200 p-4 dark:border-zinc-800">
-                  <p className="text-xs font-semibold uppercase tracking-[0.18em] text-slate-500 dark:text-zinc-500">
+                  <p className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-zinc-500">
                     Available now
                   </p>
                   <p
@@ -1120,7 +1120,7 @@ function Field({
 
   return (
     <div className="block">
-      <label id={`${id}-label`} className="mb-2 block text-xs font-semibold uppercase tracking-[0.18em] text-zinc-500">
+      <label id={`${id}-label`} className="mb-2 block text-xs font-semibold uppercase tracking-wider text-zinc-500">
         {label}
       </label>
       {child}

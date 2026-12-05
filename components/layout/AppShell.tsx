@@ -5,6 +5,8 @@ import BottomNav from "@/components/dashboard/BottomNav";
 import TopNav from "@/components/dashboard/TopNav";
 import FloatingActionButton from "@/components/layout/FloatingActionButton";
 import { appShell } from "@/lib/appStyles";
+import { getLogoSrc } from "@/lib/branding";
+import { getOrganizationSettings } from "@/services/settings";
 
 type AppShellProps = {
   user: SessionUser;
@@ -15,31 +17,41 @@ type AppShellProps = {
   fabAction?: "add-inventory";
 };
 
-export default function AppShell({
+/** Workspace name and logo for the shell. Settings are memoised per request, so this is free on most pages. */
+async function getWorkspaceIdentity() {
+  try {
+    const settings = await getOrganizationSettings();
+    return { businessName: settings.business.name, logoSrc: getLogoSrc(settings.business) || undefined };
+  } catch {
+    return { businessName: undefined, logoSrc: undefined };
+  }
+}
+
+export default async function AppShell({
   user,
   children,
-  showFab = true,
+  showFab = false,
   fabHref,
   fabLabel,
   fabAction,
 }: AppShellProps) {
+  const { businessName, logoSrc } = await getWorkspaceIdentity();
+
   return (
-    <main className={`${appShell} overflow-x-clip`}>
-      <div className="app-shell-grid mx-auto grid min-h-[100dvh] w-full max-w-[1800px] gap-5 px-0 py-5 lg:grid-cols-[280px_minmax(0,1fr)] lg:gap-6 lg:py-6">
-        <Sidebar role={user.role} />
-        <section className="min-w-0 overflow-x-clip space-y-5 pb-[calc(7rem+env(safe-area-inset-bottom))] lg:pb-6">
-          <TopNav user={user} />
+    // The root layout pads every page; the app shell is full-bleed, so cancel that padding.
+    <div className={`${appShell} -mx-4 overflow-x-clip md:-mx-6 lg:-mx-8 lg:pl-64`}>
+      <Sidebar role={user.role} businessName={businessName} logoSrc={logoSrc} />
+      <div className="flex min-h-[100dvh] min-w-0 flex-col">
+        <TopNav user={user} businessName={businessName} />
+        <main
+          id="main"
+          className="mx-auto w-full min-w-0 max-w-7xl flex-1 space-y-6 px-4 pb-[calc(7rem+env(safe-area-inset-bottom))] pt-6 sm:px-6 lg:px-8 lg:pb-12 lg:pt-8"
+        >
           {children}
-        </section>
+        </main>
       </div>
-      {showFab ? (
-        <FloatingActionButton
-          href={fabHref}
-          label={fabLabel}
-          action={fabAction}
-        />
-      ) : null}
+      {showFab ? <FloatingActionButton href={fabHref} label={fabLabel} action={fabAction} /> : null}
       <BottomNav role={user.role} />
-    </main>
+    </div>
   );
 }

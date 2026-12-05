@@ -120,7 +120,7 @@ export default function CustomerForm({ initialData, onSubmit, isLoading }: Custo
   return (
     <form onSubmit={handleSubmit} className="space-y-6">
       {error ? (
-        <div className="rounded-3xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700 dark:border-rose-700/40 dark:bg-rose-950/50 dark:text-rose-200">
+        <div className="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700 dark:border-rose-700/40 dark:bg-rose-950/50 dark:text-rose-200">
           {error}
         </div>
       ) : null}

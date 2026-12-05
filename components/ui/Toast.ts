@@ -1,13 +1,9 @@
 import { toast } from "react-hot-toast";
 
 export function toastSuccess(message: string) {
-  toast.success(message, {
-    style: { borderRadius: "1rem", background: "#0f172a", color: "#f8fafc" },
-  });
+  toast.success(message);
 }
 
 export function toastError(message: string) {
-  toast.error(message, {
-    style: { borderRadius: "1rem", background: "#1f2937", color: "#f8fafc" },
-  });
+  toast.error(message);
 }

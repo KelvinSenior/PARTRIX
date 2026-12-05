@@ -1,62 +1,48 @@
 import Link from "next/link";
+import { PackageCheck } from "lucide-react";
 import type { DashboardStockAlert } from "@/services/dashboard";
-import { appCard, appCardInner, appEyebrow, appTitle } from "@/lib/appStyles";
-
-function getSeverityClass(available: number, minimum: number) {
-  if (available === 0) return "border border-rose-300/80 bg-rose-50 text-rose-700 dark:border-rose-400/20 dark:bg-rose-400/15 dark:text-rose-200";
-  if (available <= minimum) return "border border-amber-300/80 bg-amber-50 text-amber-700 dark:border-amber-400/20 dark:bg-amber-400/15 dark:text-amber-200";
-  return "border border-yellow-300/80 bg-yellow-50 text-yellow-700 dark:border-yellow-400/20 dark:bg-yellow-400/15 dark:text-yellow-200";
-}
-
-function getSeverityLabel(available: number, minimum: number) {
-  if (available === 0) return "Out of stock";
-  if (available <= minimum) return "Low stock";
-  return "Reorder soon";
-}
+import { appCard, appSectionTitle } from "@/lib/appStyles";
+import StatusBadge from "@/components/ui/StatusBadge";
 
 export default function InventoryAlerts({ items, total }: { items: DashboardStockAlert[]; total?: number }) {
-  const alerts = items;
+  const count = total ?? items.length;
 
   return (
-    <div id="inventory" className={appCard}>
+    <section id="inventory" className={appCard} aria-labelledby="stock-alerts-heading">
       <div className="flex items-center justify-between gap-4">
-        <div>
-          <p className={appEyebrow}>Inventory alerts</p>
-          <h2 className={`${appTitle} mt-2 text-xl`}>Stock health</h2>
+        <h2 id="stock-alerts-heading" className={appSectionTitle}>Stock alerts</h2>
+        {count > 0 ? <StatusBadge status="LOW" tone="danger" label={`${count} item${count === 1 ? "" : "s"}`} size="sm" /> : null}
+      </div>
+
+      {items.length === 0 ? (
+        <div className="mt-4 flex items-center gap-3 rounded-xl bg-emerald-50 px-3 py-3 text-sm text-emerald-800 dark:bg-emerald-500/10 dark:text-emerald-200">
+          <PackageCheck className="h-5 w-5 shrink-0" aria-hidden />
+          Every item is above its minimum level today.
         </div>
-        <span className="rounded-full border border-rose-300/80 bg-rose-50 px-3 py-1 text-xs font-semibold text-rose-700 dark:border-rose-400/20 dark:bg-rose-400/10 dark:text-rose-200">
-          {total ?? alerts.length} low
-        </span>
-      </div>
-
-      <div className="mt-5 space-y-3">
-        {alerts.length === 0 ? (
-          <p className="py-8 text-center text-sm text-slate-600 dark:text-zinc-500">All inventory levels are healthy</p>
-        ) : (
-          alerts.map((item) => (
-            <div key={item.id} className={appCardInner}>
-              <div className="flex items-center justify-between gap-3">
-                <div className="min-w-0">
-                  <p className="truncate font-medium text-slate-900 dark:text-white">{item.name}</p>
-                  <p className="text-xs text-slate-500 dark:text-zinc-500">{item.sku}</p>
-                </div>
-                <span
-                  className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold ${getSeverityClass(item.periodAvailableQuantity, item.minimumThreshold)}`}
-                >
-                  {getSeverityLabel(item.periodAvailableQuantity, item.minimumThreshold)}
+      ) : (
+        <ul className="mt-3 space-y-2">
+          {items.map((item) => (
+            <li key={item.id} className="flex items-center justify-between gap-3 rounded-xl border border-slate-100 px-3 py-2.5 dark:border-white/5">
+              <span className="min-w-0">
+                <span className="block truncate text-sm font-medium text-slate-900 dark:text-white">{item.name}</span>
+                <span className="block text-xs text-slate-500 dark:text-slate-400">
+                  {item.periodAvailableQuantity} free today · minimum {item.minimumThreshold}
                 </span>
-              </div>
-              <p className="mt-2 text-xs text-slate-600 dark:text-zinc-400">
-                {item.periodAvailableQuantity} available today · threshold {item.minimumThreshold}
-              </p>
-            </div>
-          ))
-        )}
-      </div>
+              </span>
+              <StatusBadge
+                status={item.periodAvailableQuantity === 0 ? "OUT_OF_STOCK" : "LOW"}
+                tone={item.periodAvailableQuantity === 0 ? "danger" : "warning"}
+                label={item.periodAvailableQuantity === 0 ? "None free" : "Low"}
+                size="sm"
+              />
+            </li>
+          ))}
+        </ul>
+      )}
 
-      <Link href="/inventory" className="mt-4 inline-block text-sm font-medium text-cyan-700 hover:text-cyan-900 dark:text-cyan-200 dark:hover:text-cyan-100">
+      <Link href="/inventory" className="mt-4 inline-block text-sm font-medium text-cyan-700 hover:text-cyan-900 dark:text-cyan-300 dark:hover:text-cyan-200">
         Manage inventory →
       </Link>
-    </div>
+    </section>
   );
 }

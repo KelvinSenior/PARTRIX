@@ -87,10 +87,10 @@ export default function CustomerList({ customers, total, currentPage, query }: C
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col gap-4 rounded-[32px] border border-zinc-200/80 bg-white/95 p-6 shadow-sm dark:border-zinc-800/80 dark:bg-zinc-950/85">
+      <div className="flex flex-col gap-4 rounded-2xl border border-zinc-200/80 bg-white/95 p-6 shadow-sm dark:border-zinc-800/80 dark:bg-zinc-950/85">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <p className="text-sm uppercase tracking-[0.3em] text-zinc-500 dark:text-zinc-400">Customers</p>
+            <p className="text-sm uppercase tracking-wider text-zinc-500 dark:text-zinc-400">Customers</p>
             <h1 className="mt-2 text-2xl font-semibold text-zinc-950 dark:text-zinc-50">Customer directory</h1>
           </div>
           <Link href="/customers/add">

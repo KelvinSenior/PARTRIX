@@ -2,26 +2,52 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { appBtnGhost, appBtnSecondary, appInput } from "@/lib/appStyles";
 
 export default function DateFilter({ start: initialStart, end: initialEnd }: { start?: string; end?: string }) {
   const router = useRouter();
   const [start, setStart] = useState(initialStart ?? "");
   const [end, setEnd] = useState(initialEnd ?? "");
+  const active = Boolean(initialStart || initialEnd);
 
-  function apply() {
+  function apply(nextStart = start, nextEnd = end) {
     const params = new URLSearchParams();
-    if (start) params.set("start", start);
-    if (end) params.set("end", end);
-    router.push(`${window.location.pathname}?${params.toString()}`);
+    if (nextStart) params.set("start", nextStart);
+    if (nextEnd) params.set("end", nextEnd);
+    const query = params.toString();
+    router.push(query ? `${window.location.pathname}?${query}` : window.location.pathname);
   }
 
   return (
-    <div className="flex flex-wrap gap-2">
-      <input value={start} onChange={(e) => setStart(e.target.value)} type="date" className="field-input h-10 w-auto" />
-      <input value={end} onChange={(e) => setEnd(e.target.value)} type="date" className="field-input h-10 w-auto" />
-      <button type="button" onClick={apply} className="inline-flex h-10 items-center rounded-xl bg-cyan-400/15 px-4 text-sm font-semibold text-cyan-100 transition hover:bg-cyan-400/25">
-        Apply
-      </button>
-    </div>
+    <form
+      className="flex flex-wrap items-end gap-2"
+      onSubmit={(event) => {
+        event.preventDefault();
+        apply();
+      }}
+    >
+      <label className="text-xs font-medium text-slate-500 dark:text-slate-400">
+        From
+        <input value={start} onChange={(e) => setStart(e.target.value)} type="date" max={end || undefined} className={`${appInput} mt-1 !h-10 w-auto`} />
+      </label>
+      <label className="text-xs font-medium text-slate-500 dark:text-slate-400">
+        To
+        <input value={end} onChange={(e) => setEnd(e.target.value)} type="date" min={start || undefined} className={`${appInput} mt-1 !h-10 w-auto`} />
+      </label>
+      <button type="submit" className={appBtnSecondary}>Apply</button>
+      {active ? (
+        <button
+          type="button"
+          className={appBtnGhost}
+          onClick={() => {
+            setStart("");
+            setEnd("");
+            apply("", "");
+          }}
+        >
+          Clear
+        </button>
+      ) : null}
+    </form>
   );
 }

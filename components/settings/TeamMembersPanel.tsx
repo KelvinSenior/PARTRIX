@@ -252,7 +252,7 @@ export default function TeamMembersPanel({ canManageMembers }: { canManageMember
       <div className={`${appCardInner}`}>
         <div className="flex items-center justify-between gap-3">
           <div>
-            <p className="text-xs font-medium uppercase tracking-[0.2em] text-cyan-700 dark:text-cyan-200/80">
+            <p className="text-xs font-medium uppercase tracking-wider text-cyan-700 dark:text-cyan-200/80">
               Team access
             </p>
             <h3 className="mt-2 text-lg font-semibold text-slate-900 dark:text-white">Invite a teammate</h3>

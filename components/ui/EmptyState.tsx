@@ -1,20 +1,28 @@
 import type { ReactNode } from "react";
-
-const mergeClasses = (...classes: Array<string | undefined>) => classes.filter(Boolean).join(" ");
+import type { LucideIcon } from "lucide-react";
+import { Inbox } from "lucide-react";
 
 interface EmptyStateProps {
   title: string;
   description: string;
   action?: ReactNode;
+  icon?: LucideIcon;
   className?: string;
+  compact?: boolean;
 }
 
-export default function EmptyState({ title, description, action, className }: EmptyStateProps) {
+export default function EmptyState({ title, description, action, icon: Icon = Inbox, className = "", compact = false }: EmptyStateProps) {
   return (
-    <div className={mergeClasses("rounded-[32px] border border-dashed border-zinc-300/80 bg-white/90 p-10 text-center shadow-sm dark:border-zinc-800/80 dark:bg-zinc-950/85", className)}>
-      <p className="text-sm uppercase tracking-[0.35em] text-zinc-500 dark:text-zinc-400">Nothing here yet</p>
-      <h2 className="mt-4 text-2xl font-semibold text-zinc-950 dark:text-zinc-50">{title}</h2>
-      <p className="mt-2 text-sm text-zinc-600 dark:text-zinc-400">{description}</p>
+    <div
+      className={`flex flex-col items-center rounded-2xl border border-dashed border-slate-300 bg-white text-center dark:border-white/15 dark:bg-white/[0.02] ${
+        compact ? "px-6 py-8" : "px-6 py-12 sm:py-16"
+      } ${className}`}
+    >
+      <span className="inline-flex h-12 w-12 items-center justify-center rounded-full bg-slate-100 text-slate-500 dark:bg-white/10 dark:text-slate-300">
+        <Icon className="h-6 w-6" aria-hidden />
+      </span>
+      <h2 className="mt-4 text-base font-semibold text-slate-900 dark:text-white">{title}</h2>
+      <p className="mt-1 max-w-sm text-sm text-slate-500 dark:text-slate-400">{description}</p>
       {action ? <div className="mt-6">{action}</div> : null}
     </div>
   );

@@ -9,8 +9,10 @@ import BookingReturnForm from "@/components/bookings/BookingReturnForm";
 import BookingStatusControls from "@/components/bookings/BookingStatusControls";
 import InvoiceActions from "@/components/bookings/InvoiceActions";
 import BookingItemEditor from "@/components/bookings/BookingItemEditor";
-import { appCard, appCardInner, appEyebrow } from "@/lib/appStyles";
-import { ArrowLeft, CreditCard } from "lucide-react";
+import { appCard, appEyebrow, appMuted, appSectionTitle, appTable, appTableWrap, appTd, appTh, appTr } from "@/lib/appStyles";
+import PageHeader from "@/components/layout/PageHeader";
+import StatusBadge, { humanizeStatus } from "@/components/ui/StatusBadge";
+import { CreditCard } from "lucide-react";
 import { listPayments } from "@/services/finance";
 import { hasPermission } from "@/lib/rolePolicy";
 import { getOrganizationSettings } from "@/services/settings";
@@ -18,15 +20,6 @@ import { formatAmount, formatDate } from "@/lib/branding";
 
 type PageProps = {
   params: Promise<{ id: string }>;
-};
-
-const statusColors: Record<string, string> = {
-  PENDING: "border border-amber-300/80 bg-amber-50 text-amber-700 dark:border-amber-400/25 dark:bg-amber-400/15 dark:text-amber-200",
-  CONFIRMED: "border border-emerald-300/80 bg-emerald-50 text-emerald-700 dark:border-emerald-400/25 dark:bg-emerald-400/15 dark:text-emerald-200",
-  IN_PROGRESS: "border border-cyan-300/80 bg-cyan-50 text-cyan-700 dark:border-cyan-400/25 dark:bg-cyan-400/15 dark:text-cyan-200",
-  COMPLETED: "border border-emerald-300/80 bg-emerald-50 text-emerald-700 dark:border-emerald-400/25 dark:bg-emerald-400/15 dark:text-emerald-200",
-  CANCELLED: "border border-rose-300/80 bg-rose-50 text-rose-700 dark:border-rose-400/25 dark:bg-rose-400/15 dark:text-rose-200",
-  NO_SHOW: "border border-slate-300/80 bg-slate-100 text-slate-700 dark:border-zinc-500/25 dark:bg-zinc-500/20 dark:text-zinc-300",
 };
 
 export default async function BookingDetailPage({ params }: PageProps) {
@@ -53,202 +46,167 @@ export default async function BookingDetailPage({ params }: PageProps) {
     notFound();
   }
 
+  const fullName = `${booking.customer.firstName} ${booking.customer.lastName ?? ""}`.trim();
+  const itemsSubtotal = booking.bookingItems.reduce((sum, item) => sum + item.totalPrice, 0);
+  const summaryRows: Array<{ label: string; value: number; tone?: string }> = [
+    { label: "Items", value: itemsSubtotal },
+    { label: "Delivery fee", value: booking.deliveryFee },
+    { label: "Setup fee", value: booking.setupFee },
+    { label: "Discount", value: -booking.discount },
+  ];
+  const depositRows = [
+    { label: "Required", value: booking.depositAmount },
+    { label: "Paid", value: booking.depositPaid },
+    { label: "Refunded", value: booking.depositRefunded },
+    { label: "Still to collect", value: booking.depositOutstanding },
+  ];
+  const keyDates = [
+    { label: "Event", value: formatDate(booking.eventDate, settings) },
+    { label: "Delivery", value: booking.deliveryDate ? formatDate(booking.deliveryDate, settings) : "Not set" },
+    { label: "Return", value: booking.returnDate ? formatDate(booking.returnDate, settings) : "Open" },
+  ];
+
   return (
-    <AppShell user={user} showFab={false}>
-      {/* Back nav */}
-      <Link
-        href="/bookings"
-        className="inline-flex items-center gap-2 text-sm text-slate-600 transition hover:text-cyan-700 dark:text-zinc-400 dark:hover:text-cyan-200"
-      >
-        <ArrowLeft className="h-4 w-4" />
-        Back to bookings
-      </Link>
+    <AppShell user={user}>
+      <PageHeader
+        back={{ href: "/bookings", label: "Bookings" }}
+        title={<span className="font-mono">{booking.bookingNumber}</span>}
+        meta={
+          <>
+            <StatusBadge status={booking.status} />
+            <StatusBadge status={booking.depositStatus} label={`Deposit ${humanizeStatus(booking.depositStatus).toLowerCase()}`} />
+            {booking.refundStatus !== "NONE" ? <StatusBadge status={booking.refundStatus} label={`Refund ${humanizeStatus(booking.refundStatus).toLowerCase()}`} /> : null}
+          </>
+        }
+      />
 
-      {/* Header */}
-      <section className={`${appCard} overflow-hidden`}>
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-          <div className="min-w-0">
-            <p className={appEyebrow}>Booking details</p>
-            <h1 className="mt-2 text-2xl font-semibold tracking-tight text-slate-900 sm:text-3xl dark:text-white">
-              {booking.bookingNumber}
-            </h1>
-            <p className="mt-2 text-sm text-slate-600 dark:text-zinc-400">
-              {booking.customer.firstName} {booking.customer.lastName}
-              {booking.customer.email ? ` · ${booking.customer.email}` : ""}
-              {booking.customer.phone ? ` · ${booking.customer.phone}` : ""}
-            </p>
-          </div>
-
-          <div className="flex flex-col gap-3 sm:items-end">
-            <span
-              className={`inline-flex items-center rounded-full border px-3.5 py-1.5 text-sm font-semibold ${statusColors[booking.status] ?? statusColors.PENDING}`}
-            >
-              {booking.status.replace(/_/g, " ")}
-            </span>
-            <span className="inline-flex items-center rounded-full border border-cyan-300/70 bg-cyan-50 px-3.5 py-1.5 text-sm font-semibold text-cyan-700 dark:border-cyan-400/20 dark:bg-cyan-400/10 dark:text-cyan-100">
-              Deposit {booking.depositStatus.replace(/_/g, " ")}
-            </span>
-          </div>
+      {/* Key facts */}
+      <section className={`${appCard} grid gap-5 sm:grid-cols-2 lg:grid-cols-[1.4fr_repeat(3,minmax(0,1fr))_1fr]`} aria-label="Booking summary">
+        <div className="min-w-0">
+          <p className={appEyebrow}>Customer</p>
+          <Link href={`/customers/${booking.customer.id}`} className="mt-1 block truncate text-base font-semibold text-slate-900 hover:text-cyan-700 hover:underline dark:text-white dark:hover:text-cyan-300">
+            {fullName || "Customer"}
+          </Link>
+          <p className="truncate text-sm text-slate-500 dark:text-slate-400">
+            {[booking.customer.phone, booking.customer.email].filter(Boolean).join(" · ") || booking.customer.company || "No contact details"}
+          </p>
         </div>
-
-        <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          <div className={appCardInner}>
-            <p className="text-xs uppercase tracking-widest text-slate-500 dark:text-zinc-500">Event date</p>
-            <p className="mt-2 font-semibold text-slate-900 dark:text-white">
-              {new Date(booking.eventDate).toLocaleDateString("en-US", {
-                weekday: "short",
-                year: "numeric",
-                month: "short",
-                day: "numeric",
-              })}
-            </p>
+        {keyDates.map((entry) => (
+          <div key={entry.label}>
+            <p className={appEyebrow}>{entry.label}</p>
+            <p className="mt-1 text-base font-semibold text-slate-900 dark:text-white">{entry.value}</p>
           </div>
-          <div className={appCardInner}>
-            <p className="text-xs uppercase tracking-widest text-slate-500 dark:text-zinc-500">Delivery date</p>
-            <p className="mt-2 font-semibold text-slate-900 dark:text-white">
-              {booking.deliveryDate
-                ? new Date(booking.deliveryDate).toLocaleDateString("en-US", {
-                    weekday: "short",
-                    month: "short",
-                    day: "numeric",
-                  })
-                : "Not scheduled"}
-            </p>
-          </div>
-          <div className={appCardInner}>
-            <p className="text-xs uppercase tracking-widest text-slate-500 dark:text-zinc-500">Return date</p>
-            <p className="mt-2 font-semibold text-slate-900 dark:text-white">
-              {booking.returnDate
-                ? new Date(booking.returnDate).toLocaleDateString("en-US", {
-                    weekday: "short",
-                    month: "short",
-                    day: "numeric",
-                  })
-                : "Open"}
-            </p>
-          </div>
+        ))}
+        <div className="sm:col-span-2 lg:col-span-1 lg:text-right">
+          <p className={appEyebrow}>Balance due</p>
+          <p className={`mt-1 text-xl font-semibold tabular-nums ${booking.balanceDue > 0 ? "text-amber-700 dark:text-amber-300" : "text-emerald-700 dark:text-emerald-300"}`}>
+            {formatAmount(booking.balanceDue, settings)}
+          </p>
+          <p className="text-xs text-slate-500 dark:text-slate-400">of {formatAmount(booking.totalAmount, settings)} total</p>
         </div>
-            {booking.notes && (
-              <div className={`${appCardInner} mt-3`}>
-                <p className="text-xs uppercase tracking-widest text-slate-500 dark:text-zinc-500">Notes</p>
-                <p className="mt-2 text-sm text-slate-700 dark:text-zinc-300">{booking.notes}</p>
-              </div>
-            )}
-          </section>
+        {booking.notes ? (
+          <div className="border-t border-slate-100 pt-4 sm:col-span-2 lg:col-span-5 dark:border-white/5">
+            <p className={appEyebrow}>Notes</p>
+            <p className="mt-1 whitespace-pre-line text-sm text-slate-700 dark:text-slate-300">{booking.notes}</p>
+          </div>
+        ) : null}
+      </section>
 
-      <div className="grid gap-5 xl:grid-cols-[1.9fr_0.9fr]">
-        <div className="space-y-5">
-          {/* Items */}
+      <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_360px]">
+        <div className="min-w-0 space-y-6">
           <BookingItemEditor key={booking.updatedAt} booking={booking} settings={settings} />
 
-          {/* Payments */}
-          {canReadFinance ? <section className={appCard}>
-            <p className={appEyebrow}>
-              <CreditCard className="mr-1.5 inline h-3.5 w-3.5" aria-hidden />
-              Payment history
-            </p>
-            <div className="mt-4 space-y-3">
+          {canReadFinance ? (
+            <section className={appCard} aria-labelledby="payment-history-heading">
+              <div className="flex items-center gap-2">
+                <CreditCard className="h-4 w-4 text-slate-400" aria-hidden />
+                <h2 id="payment-history-heading" className={appSectionTitle}>Payment history</h2>
+              </div>
               {bookingPayments.length === 0 ? (
-                <p className="text-sm text-slate-600 dark:text-zinc-500">No payments recorded yet.</p>
+                <p className={`${appMuted} mt-3`}>No payments recorded yet.</p>
               ) : (
-                bookingPayments.map((p) => (
-                  <div key={p.id} className={`${appCardInner} flex items-center justify-between gap-3 text-sm`}>
-                    <div>
-                      <p className="font-semibold text-slate-900 dark:text-white">{formatAmount(p.amount, settings)}</p>
-                      <p className="text-xs text-slate-600 dark:text-zinc-500">
-                        {p.type.replace(/_/g, " ")} · {p.method.replace(/_/g, " ")} · {formatDate(p.processedAt ?? p.createdAt, settings)}
-                      </p>
-                    </div>
-                    <span
-                      className={`rounded-full border px-2.5 py-1 text-xs font-semibold ${
-                        p.status === "COMPLETED"
-                          ? "border-emerald-300/80 bg-emerald-50 text-emerald-700 dark:border-emerald-400/25 dark:bg-emerald-400/15 dark:text-emerald-200"
-                          : "border-amber-300/80 bg-amber-50 text-amber-700 dark:border-amber-400/25 dark:bg-amber-400/15 dark:text-amber-200"
-                      }`}
-                    >
-                      {p.status}
-                    </span>
-                  </div>
-                ))
+                <div className={`${appTableWrap} mt-3`}>
+                  <table className={`${appTable} !min-w-[520px]`}>
+                    <thead>
+                      <tr className="border-b border-slate-200 dark:border-white/10">
+                        <th className={appTh}>Date</th>
+                        <th className={appTh}>Type</th>
+                        <th className={appTh}>Method</th>
+                        <th className={appTh}>Status</th>
+                        <th className={`${appTh} text-right`}>Amount</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {bookingPayments.map((p) => (
+                        <tr key={p.id} className={appTr}>
+                          <td className={`${appTd} whitespace-nowrap`}>{formatDate(p.processedAt ?? p.createdAt, settings)}</td>
+                          <td className={appTd}>{humanizeStatus(p.type)}</td>
+                          <td className={appTd}>
+                            {humanizeStatus(p.method)}
+                            {p.transactionReference ? <span className="block text-xs text-slate-500 dark:text-slate-400">Ref {p.transactionReference}</span> : null}
+                          </td>
+                          <td className={appTd}><StatusBadge status={p.status} size="sm" /></td>
+                          <td className={`${appTd} whitespace-nowrap text-right font-semibold ${p.type === "REFUND" ? "text-rose-700 dark:text-rose-300" : "text-slate-900 dark:text-white"}`}>
+                            {p.type === "REFUND" ? "−" : ""}{formatAmount(p.amount, settings)}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
               )}
-            </div>
-          </section> : null}
+            </section>
+          ) : null}
+
+          {/* Returns only make sense once items can be out with the customer. */}
+          {["CONFIRMED", "IN_PROGRESS"].includes(booking.status) && (
+            <BookingReturnForm booking={booking} />
+          )}
         </div>
 
-        {/* RIGHT column */}
-        <div className="space-y-5">
-          {/* Status controls */}
+        <div className="space-y-6 xl:sticky xl:top-24">
           {hasPermission(user.role, "bookings:status") || hasPermission(user.role, "bookings:cancel") ? (
             <BookingStatusControls booking={booking} />
           ) : null}
 
-          {canReadFinance ? <InvoiceActions bookingId={booking.id} customerEmail={booking.customer.email} /> : null}
-
-          {/* Financial summary */}
-          <section className={appCard}>
-            <p className={appEyebrow}>Financial summary</p>
-            <div className="mt-4 space-y-2.5 text-sm">
-              {[
-                { label: "Items subtotal", value: booking.bookingItems.reduce((s, i) => s + i.totalPrice, 0) },
-                { label: "Delivery fee", value: booking.deliveryFee },
-                { label: "Setup fee", value: booking.setupFee },
-                { label: "Discount", value: -booking.discount },
-              ].map(({ label, value }) => (
-                <div key={label} className="flex justify-between text-slate-600 dark:text-zinc-400">
-                  <span>{label}</span>
-                  <span className={value < 0 ? "text-rose-700 dark:text-rose-300" : "text-slate-900 dark:text-zinc-200"}>
-                    {value < 0 ? `-${formatAmount(Math.abs(value), settings)}` : formatAmount(value, settings)}
-                  </span>
+          <section className={appCard} aria-labelledby="money-heading">
+            <h2 id="money-heading" className={appSectionTitle}>Charges</h2>
+            <dl className="mt-3 space-y-2 text-sm">
+              {summaryRows.map(({ label, value }) => (
+                <div key={label} className="flex justify-between gap-3">
+                  <dt className="text-slate-500 dark:text-slate-400">{label}</dt>
+                  <dd className={`tabular-nums ${value < 0 ? "text-rose-700 dark:text-rose-300" : "text-slate-900 dark:text-slate-100"}`}>
+                    {value < 0 ? `−${formatAmount(Math.abs(value), settings)}` : formatAmount(value, settings)}
+                  </dd>
                 </div>
               ))}
-              <div className="my-2 border-t border-white/10" />
-              <div className="flex justify-between font-semibold">
-                <span className="text-slate-700 dark:text-zinc-300">Total</span>
-                <span className="text-slate-900 dark:text-white">{formatAmount(booking.totalAmount, settings)}</span>
+              <div className="flex justify-between gap-3 border-t border-slate-100 pt-2 font-semibold dark:border-white/10">
+                <dt className="text-slate-900 dark:text-white">Total</dt>
+                <dd className="tabular-nums text-slate-900 dark:text-white">{formatAmount(booking.totalAmount, settings)}</dd>
               </div>
-              <div className="flex justify-between text-slate-600 dark:text-zinc-400">
-                <span>Refundable deposit amount</span>
-                <span className="text-emerald-700 dark:text-emerald-200">{formatAmount(booking.depositAmount, settings)}</span>
-              </div>
-              <div className="flex justify-between text-slate-600 dark:text-zinc-400">
-                <span>Refundable deposit paid</span>
-                <span className="text-emerald-700 dark:text-emerald-200">{formatAmount(booking.depositPaid, settings)}</span>
-              </div>
-              <div className="flex justify-between text-slate-600 dark:text-zinc-400">
-                <span>Refundable deposit refunded</span>
-                <span className="text-amber-700 dark:text-amber-200">{formatAmount(booking.depositRefunded, settings)}</span>
-              </div>
-              <div className="flex justify-between text-slate-600 dark:text-zinc-400">
-                <span>Refundable deposit outstanding</span>
-                <span className="text-cyan-700 dark:text-cyan-200">{formatAmount(booking.depositOutstanding, settings)}</span>
-              </div>
-              <div className="flex justify-between text-slate-600 dark:text-zinc-400">
-                <span>Refundable deposit status</span>
-                <span className="font-semibold text-slate-900 dark:text-white">{booking.depositStatus.replace(/_/g, " ")}</span>
-              </div>
-              <div className="flex justify-between text-slate-600 dark:text-zinc-400">
-                <span>Refund status</span>
-                <span className="font-semibold text-slate-900 dark:text-white">{booking.refundStatus.replace(/_/g, " ")}</span>
-              </div>
-              <div className="my-2 border-t border-white/10" />
-              <div className="flex justify-between font-semibold">
-                <span className="text-zinc-300">Balance due</span>
-                <span
-                  className={booking.balanceDue > 0 ? "text-amber-200" : "text-emerald-200"}
-                >
-                  {formatAmount(booking.balanceDue, settings)}
-                </span>
-              </div>
+            </dl>
+
+            <h3 className="mt-5 text-sm font-semibold text-slate-900 dark:text-white">Refundable deposit</h3>
+            <dl className="mt-2 space-y-2 text-sm">
+              {depositRows.map(({ label, value }) => (
+                <div key={label} className="flex justify-between gap-3">
+                  <dt className="text-slate-500 dark:text-slate-400">{label}</dt>
+                  <dd className="tabular-nums text-slate-900 dark:text-slate-100">{formatAmount(value, settings)}</dd>
+                </div>
+              ))}
+            </dl>
+
+            <div className="mt-4 flex items-center justify-between gap-3 rounded-xl bg-slate-50 px-3 py-2.5 dark:bg-white/[0.04]">
+              <span className="text-sm font-medium text-slate-700 dark:text-slate-200">Balance due</span>
+              <span className={`text-base font-semibold tabular-nums ${booking.balanceDue > 0 ? "text-amber-700 dark:text-amber-300" : "text-emerald-700 dark:text-emerald-300"}`}>
+                {formatAmount(booking.balanceDue, settings)}
+              </span>
             </div>
           </section>
 
           {hasPermission(user.role, "finance:record") ? <BookingPaymentForm bookingId={booking.id} settings={settings} /> : null}
 
-          {/* Item return form */}
-          {/* Returns only make sense once items can be out with the customer. */}
-          {["CONFIRMED", "IN_PROGRESS"].includes(booking.status) && (
-            <BookingReturnForm booking={booking} />
-          )}
+          {canReadFinance ? <InvoiceActions bookingId={booking.id} customerEmail={booking.customer.email} /> : null}
         </div>
       </div>
     </AppShell>

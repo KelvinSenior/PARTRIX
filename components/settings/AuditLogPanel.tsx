@@ -76,9 +76,9 @@ export default function AuditLogPanel({ logs }: { logs: ActivityLogDTO[] }) {
                 <div className="flex items-center justify-between gap-3">
                   <div>
                     <p className="text-sm font-semibold text-slate-900 dark:text-white">{log.action}</p>
-                    <p className="text-xs uppercase tracking-[0.18em] text-zinc-500">{log.entity}</p>
+                    <p className="text-xs uppercase tracking-wider text-zinc-500">{log.entity}</p>
                   </div>
-                  <span className="text-[11px] uppercase tracking-[0.24em] text-zinc-400">{log.level}</span>
+                  <span className="text-[11px] uppercase tracking-wider text-zinc-400">{log.level}</span>
                 </div>
                 <div className="grid gap-1 text-xs text-zinc-400 sm:grid-cols-2">
                   <div>{log.userName ?? "System"}</div>

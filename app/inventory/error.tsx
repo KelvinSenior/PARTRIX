@@ -11,7 +11,7 @@ export default function InventoryError({
 }) {
   return (
     <main className="flex min-h-screen items-center justify-center bg-zinc-100 px-4 text-zinc-950 dark:bg-black dark:text-zinc-100">
-      <div className="w-full max-w-xl rounded-3xl border border-zinc-200 bg-white p-8 text-center shadow-sm dark:border-zinc-800 dark:bg-zinc-950">
+      <div className="w-full max-w-xl rounded-2xl border border-zinc-200 bg-white p-8 text-center shadow-sm dark:border-zinc-800 dark:bg-zinc-950">
         <AlertTriangle className="mx-auto h-10 w-10 text-rose-600" />
         <h1 className="mt-4 text-2xl font-semibold">
           Inventory could not load

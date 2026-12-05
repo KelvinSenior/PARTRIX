@@ -2,12 +2,12 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { toastSuccess } from "@/components/ui/Toast";
 import type { BookingItemPayload } from "@/types/booking";
 import type { InventoryItemDTO } from "@/types/inventory";
 import type { SettingsDTO } from "@/types/settings";
 import type { PaymentMethod } from "@/types/finance";
 import PremiumButton from "@/components/ui/PremiumButton";
-import PremiumCard from "@/components/ui/PremiumCard";
 import { formatAmount } from "@/lib/branding";
 import {
   ArrowLeft,
@@ -658,7 +658,7 @@ export default function BookingForm({ settings }: { settings: SettingsDTO }) {
       body: JSON.stringify(payload),
     });
 
-    const result = await response.json();
+    const result = await response.json().catch(() => null);
     setSubmitting(false);
 
     if (!response.ok) {
@@ -699,46 +699,51 @@ export default function BookingForm({ settings }: { settings: SettingsDTO }) {
     setNotes("");
     setActiveStep(0);
     window.localStorage.removeItem("partrix-booking-draft");
-    router.refresh();
+    toastSuccess(`Booking ${result?.booking?.bookingNumber ?? ""} created.`.replace("  ", " "));
+    if (result?.booking?.id) {
+      router.push(`/bookings/${result.booking.id}`);
+    } else {
+      router.refresh();
+    }
   }
 
   const currentStep = steps[activeStep];
 
   return (
-    <PremiumCard variant="elevated">
-      <div className="mb-6 flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-        <div>
-          <p className="text-sm uppercase tracking-[0.3em] text-zinc-500 dark:text-zinc-400">Booking system</p>
-          <h2 className="mt-2 text-3xl font-semibold text-zinc-950 dark:text-zinc-50">Create a new rental booking</h2>
-          <p className="mt-2 max-w-2xl text-sm text-zinc-600 dark:text-zinc-400">
-            Guided workflow for repeat bookings with less scrolling and faster handoffs.
-          </p>
+    <div>
+      {/* Step indicator: compact on phones (current step + progress), full list on larger screens. */}
+      <div className="mb-6">
+        <div className="flex items-center justify-between text-sm sm:hidden">
+          <span className="font-semibold text-slate-900 dark:text-white">{currentStep.title}</span>
+          <span className="text-slate-500 dark:text-slate-400">Step {activeStep + 1} of {steps.length}</span>
         </div>
-        <div className="rounded-3xl border border-cyan-200 bg-cyan-50 px-4 py-3 text-sm text-cyan-700 shadow-sm dark:border-cyan-400/20 dark:bg-cyan-400/10 dark:text-cyan-200">
-          {activeSettings.rental.allowPartialReturns ? "Partial returns supported." : "Returns must be completed in full."}
+        <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-slate-100 sm:hidden dark:bg-white/10">
+          <div className="h-full rounded-full bg-cyan-500 transition-[width] duration-300" style={{ width: `${((activeStep + 1) / steps.length) * 100}%` }} />
         </div>
-      </div>
-
-      <div className="mb-6 flex flex-wrap items-center gap-2 rounded-3xl border border-zinc-200 bg-zinc-50/70 p-3 dark:border-zinc-800 dark:bg-zinc-950/50">
-        {steps.map((step, index) => {
-          const isDone = index < activeStep;
-          const isActive = index === activeStep;
-          return (
-            <div key={step.key} className="flex items-center gap-2">
-              <div className={`flex h-8 w-8 items-center justify-center rounded-full border text-sm font-semibold ${isActive ? "border-cyan-400 bg-cyan-500 text-white" : isDone ? "border-emerald-300 bg-emerald-100 text-emerald-700 dark:border-emerald-500/25 dark:bg-emerald-500/10 dark:text-emerald-300" : "border-zinc-300 bg-white text-zinc-600 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300"}`}>
-                {isDone ? <CheckCircle2 className="h-4 w-4" /> : index + 1}
-              </div>
-              <span className={`text-sm font-medium ${isActive ? "text-slate-900 dark:text-white" : "text-slate-600 dark:text-zinc-400"}`}>
-                {step.title}
-              </span>
-              {index < steps.length - 1 ? <span className="mx-1 text-zinc-400">→</span> : null}
-            </div>
-          );
-        })}
+        <ol className="hidden items-center gap-2 sm:flex" aria-label="Booking steps">
+          {steps.map((step, index) => {
+            const isDone = index < activeStep;
+            const isActive = index === activeStep;
+            return (
+              <li key={step.key} className="flex min-w-0 flex-1 items-center gap-2" aria-current={isActive ? "step" : undefined}>
+                <span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-semibold ${isActive ? "bg-cyan-600 text-white dark:bg-cyan-500 dark:text-slate-950" : isDone ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300" : "bg-slate-100 text-slate-500 dark:bg-white/10 dark:text-slate-400"}`}>
+                  {isDone ? <CheckCircle2 className="h-4 w-4" aria-hidden /> : index + 1}
+                </span>
+                <span className={`truncate text-sm font-medium ${isActive ? "text-slate-900 dark:text-white" : "text-slate-500 dark:text-slate-400"}`}>
+                  {step.title}
+                </span>
+                {index < steps.length - 1 ? <span className="h-px min-w-4 flex-1 bg-slate-200 dark:bg-white/10" aria-hidden /> : null}
+              </li>
+            );
+          })}
+        </ol>
+        <p className="mt-3 text-xs text-slate-500 dark:text-slate-400">
+          {activeSettings.rental.allowPartialReturns ? "Partial returns are allowed for this workspace." : "Returns must be completed in full for this workspace."}
+        </p>
       </div>
 
       <form onSubmit={handleSubmit} className="space-y-5">
-        <div className="rounded-3xl border border-zinc-200 bg-zinc-50 p-4 dark:border-zinc-800 dark:bg-zinc-900 sm:p-5">
+        <div className="rounded-2xl border border-zinc-200 bg-zinc-50 p-4 dark:border-zinc-800 dark:bg-zinc-900 sm:p-5">
           <div className="mb-4 flex items-center gap-2 text-sm font-semibold text-slate-900 dark:text-white">
             {currentStep.key === "customer" ? <UserRound className="h-4 w-4 text-cyan-600" /> : null}
             {currentStep.key === "details" ? <CalendarDays className="h-4 w-4 text-cyan-600" /> : null}
@@ -753,7 +758,7 @@ export default function BookingForm({ settings }: { settings: SettingsDTO }) {
 
         {activeStep === 0 ? (
           <div className="grid gap-4 lg:grid-cols-[1.15fr_0.85fr]">
-            <div className="space-y-4 rounded-3xl border border-zinc-200 bg-white p-5 dark:border-zinc-800 dark:bg-zinc-950">
+            <div className="space-y-4 rounded-2xl border border-zinc-200 bg-white p-5 dark:border-zinc-800 dark:bg-zinc-950">
               <div className="flex rounded-2xl border border-zinc-200 bg-zinc-50 p-1 dark:border-zinc-800 dark:bg-zinc-900">
                 <button type="button" onClick={() => setCustomerMode("new")} className={`flex-1 rounded-xl px-3 py-2 text-sm font-semibold transition ${customerMode === "new" ? "bg-cyan-500 text-white shadow-sm" : "text-zinc-600 dark:text-zinc-300"}`}>
                   New customer
@@ -832,7 +837,7 @@ export default function BookingForm({ settings }: { settings: SettingsDTO }) {
                 </div>
               )}
             </div>
-            <div className="rounded-3xl border border-zinc-200 bg-white p-5 dark:border-zinc-800 dark:bg-zinc-950">
+            <div className="rounded-2xl border border-zinc-200 bg-white p-5 dark:border-zinc-800 dark:bg-zinc-950">
               <p className="text-sm font-semibold text-slate-900 dark:text-white">Quick guidance</p>
               <div className="mt-3 space-y-3 text-sm text-slate-600 dark:text-zinc-400">
                 <div className="rounded-2xl border border-zinc-200 bg-zinc-50 p-3 dark:border-zinc-800 dark:bg-zinc-900">
@@ -850,7 +855,7 @@ export default function BookingForm({ settings }: { settings: SettingsDTO }) {
 
         {activeStep === 1 ? (
           <div className="grid gap-4 lg:grid-cols-[1fr_0.72fr]">
-            <div className="space-y-4 rounded-3xl border border-zinc-200 bg-white p-5 dark:border-zinc-800 dark:bg-zinc-950">
+            <div className="space-y-4 rounded-2xl border border-zinc-200 bg-white p-5 dark:border-zinc-800 dark:bg-zinc-950">
               <div className="grid gap-4 sm:grid-cols-2">
                 <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 sm:col-span-2">
                   Event date
@@ -880,7 +885,7 @@ export default function BookingForm({ settings }: { settings: SettingsDTO }) {
                 Choose an event date and return date for a multi-day rental. Both dates are included ({bookingTotals.rentalDays} rental day{bookingTotals.rentalDays === 1 ? "" : "s"}).
               </p>
             </div>
-            <div className="rounded-3xl border border-zinc-200 bg-white p-5 dark:border-zinc-800 dark:bg-zinc-950">
+            <div className="rounded-2xl border border-zinc-200 bg-white p-5 dark:border-zinc-800 dark:bg-zinc-950">
               <p className="text-sm font-semibold text-slate-900 dark:text-white">Rental notes</p>
               <textarea value={notes} onChange={(event) => setNotes(event.target.value)} className="mt-3 h-36 w-full rounded-2xl border border-zinc-200 bg-zinc-50 px-4 py-3 text-sm text-zinc-950 outline-none transition focus:border-cyan-500 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-100" placeholder="Add delivery instructions, setup details, or customer notes." />
             </div>
@@ -901,18 +906,18 @@ export default function BookingForm({ settings }: { settings: SettingsDTO }) {
                 />
               </label>
               {inventoryLoading ? (
-                <div className="rounded-3xl border border-dashed border-zinc-300 bg-zinc-50 p-6 text-sm text-zinc-600 dark:border-zinc-700 dark:bg-zinc-950/40 dark:text-zinc-400">Checking availability for the selected dates…</div>
+                <div className="rounded-2xl border border-dashed border-zinc-300 bg-zinc-50 p-6 text-sm text-zinc-600 dark:border-zinc-700 dark:bg-zinc-950/40 dark:text-zinc-400">Checking availability for the selected dates…</div>
               ) : inventory.length === 0 ? (
-                <div className="rounded-3xl border border-dashed border-zinc-300 bg-zinc-50 p-6 text-sm text-zinc-600 dark:border-zinc-700 dark:bg-zinc-950/40 dark:text-zinc-400">No inventory items are available in this workspace.</div>
+                <div className="rounded-2xl border border-dashed border-zinc-300 bg-zinc-50 p-6 text-sm text-zinc-600 dark:border-zinc-700 dark:bg-zinc-950/40 dark:text-zinc-400">No inventory items are available in this workspace.</div>
               ) : filteredInventory.length === 0 ? (
-                <div className="rounded-3xl border border-dashed border-zinc-300 bg-zinc-50 p-6 text-sm text-zinc-600 dark:border-zinc-700 dark:bg-zinc-950/40 dark:text-zinc-400">No inventory matches that search.</div>
+                <div className="rounded-2xl border border-dashed border-zinc-300 bg-zinc-50 p-6 text-sm text-zinc-600 dark:border-zinc-700 dark:bg-zinc-950/40 dark:text-zinc-400">No inventory matches that search.</div>
               ) : (
                 filteredInventory.map((item) => (
-                  <button key={item.id} type="button" onClick={() => addItemToPlan(item)} disabled={item.periodAvailableQuantity < 1} className="flex w-full items-start justify-between rounded-3xl border border-zinc-200 bg-white p-4 text-left shadow-sm transition hover:border-cyan-300 hover:shadow-md disabled:cursor-not-allowed disabled:opacity-60 dark:border-zinc-800 dark:bg-zinc-950">
+                  <button key={item.id} type="button" onClick={() => addItemToPlan(item)} disabled={item.periodAvailableQuantity < 1} className="flex w-full items-start justify-between rounded-2xl border border-zinc-200 bg-white p-4 text-left shadow-sm transition hover:border-cyan-300 hover:shadow-md disabled:cursor-not-allowed disabled:opacity-60 dark:border-zinc-800 dark:bg-zinc-950">
                     <div className="flex-1">
                       <div className="flex items-center gap-2">
                         <span className="font-semibold text-slate-900 dark:text-white">{item.name}</span>
-                        <span className="rounded-full bg-zinc-100 px-2 py-0.5 text-[11px] uppercase tracking-[0.2em] text-zinc-600 dark:bg-zinc-800 dark:text-zinc-400">{item.sku}</span>
+                        <span className="rounded-full bg-zinc-100 px-2 py-0.5 text-[11px] uppercase tracking-wider text-zinc-600 dark:bg-zinc-800 dark:text-zinc-400">{item.sku}</span>
                       </div>
                       <p className="mt-1 text-sm text-slate-600 dark:text-zinc-400">{item.category ?? "Inventory item"}</p>
                       <div className="mt-2 flex flex-wrap gap-2 text-xs text-slate-500 dark:text-zinc-500">
@@ -925,7 +930,7 @@ export default function BookingForm({ settings }: { settings: SettingsDTO }) {
                 ))
               )}
             </div>
-            <div className={`rounded-3xl border bg-white p-5 dark:border-zinc-800 dark:bg-zinc-950 ${validationErrors.items ? "border-rose-300" : "border-zinc-200"}`}>
+            <div className={`rounded-2xl border bg-white p-5 dark:border-zinc-800 dark:bg-zinc-950 ${validationErrors.items ? "border-rose-300" : "border-zinc-200"}`}>
               <div className="flex items-center justify-between">
                 <p className="text-sm font-semibold text-slate-900 dark:text-white">Selected items</p>
                 <span className="rounded-full bg-zinc-100 px-3 py-1 text-xs font-semibold text-zinc-600 dark:bg-zinc-800 dark:text-zinc-400">{selectedItems.length}</span>
@@ -969,27 +974,27 @@ export default function BookingForm({ settings }: { settings: SettingsDTO }) {
 
         {activeStep === 3 ? (
           <div className="grid gap-4 lg:grid-cols-[1fr_0.8fr]">
-            <div className="space-y-3 rounded-3xl border border-zinc-200 bg-white p-5 dark:border-zinc-800 dark:bg-zinc-950">
+            <div className="space-y-3 rounded-2xl border border-zinc-200 bg-white p-5 dark:border-zinc-800 dark:bg-zinc-950">
               <div className="grid gap-3 sm:grid-cols-2">
                 <div className="rounded-2xl border border-zinc-200 bg-zinc-50 p-4 dark:border-zinc-800 dark:bg-zinc-900">
-                  <p className="text-xs uppercase tracking-[0.26em] text-zinc-500 dark:text-zinc-400">Items subtotal · {bookingTotals.rentalDays} day{bookingTotals.rentalDays === 1 ? "" : "s"}</p>
+                  <p className="text-xs uppercase tracking-wider text-zinc-500 dark:text-zinc-400">Items subtotal · {bookingTotals.rentalDays} day{bookingTotals.rentalDays === 1 ? "" : "s"}</p>
                   <p className="mt-2 text-2xl font-semibold text-slate-900 dark:text-white">{formatAmount(bookingTotals.subtotal, activeSettings)}</p>
                 </div>
                 <div className="rounded-2xl border border-zinc-200 bg-zinc-50 p-4 dark:border-zinc-800 dark:bg-zinc-900">
-                  <p className="text-xs uppercase tracking-[0.26em] text-zinc-500 dark:text-zinc-400">Fees</p>
+                  <p className="text-xs uppercase tracking-wider text-zinc-500 dark:text-zinc-400">Fees</p>
                   <p className="mt-2 text-2xl font-semibold text-slate-900 dark:text-white">{formatAmount(Number(deliveryFee) + Number(setupFee), activeSettings)}</p>
                 </div>
                 <div className="rounded-2xl border border-zinc-200 bg-zinc-50 p-4 dark:border-zinc-800 dark:bg-zinc-900">
-                  <p className="text-xs uppercase tracking-[0.26em] text-zinc-500 dark:text-zinc-400">Refundable deposit</p>
+                  <p className="text-xs uppercase tracking-wider text-zinc-500 dark:text-zinc-400">Refundable deposit</p>
                   <p className="mt-2 text-2xl font-semibold text-slate-900 dark:text-white">{formatAmount(bookingTotals.deposit, activeSettings)}</p>
                 </div>
                 <div className="rounded-2xl border border-zinc-200 bg-zinc-50 p-4 dark:border-zinc-800 dark:bg-zinc-900">
-                  <p className="text-xs uppercase tracking-[0.26em] text-zinc-500 dark:text-zinc-400">Amount due now</p>
+                  <p className="text-xs uppercase tracking-wider text-zinc-500 dark:text-zinc-400">Amount due now</p>
                   <p className="mt-2 text-2xl font-semibold text-slate-900 dark:text-white">{formatAmount(bookingTotals.balance, activeSettings)}</p>
                 </div>
               </div>
             </div>
-            <div className="rounded-3xl border border-zinc-200 bg-white p-5 dark:border-zinc-800 dark:bg-zinc-950">
+            <div className="rounded-2xl border border-zinc-200 bg-white p-5 dark:border-zinc-800 dark:bg-zinc-950">
               <p className="text-sm font-semibold text-slate-900 dark:text-white">Discounts & fees</p>
               <div className="mt-4 space-y-3">
                 <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300">
@@ -1032,7 +1037,7 @@ export default function BookingForm({ settings }: { settings: SettingsDTO }) {
 
         {activeStep === 4 ? (
           <div className="grid gap-4 lg:grid-cols-[1fr_0.75fr]">
-            <div className="rounded-3xl border border-zinc-200 bg-white p-5 dark:border-zinc-800 dark:bg-zinc-950">
+            <div className="rounded-2xl border border-zinc-200 bg-white p-5 dark:border-zinc-800 dark:bg-zinc-950">
               <p className="text-sm font-semibold text-slate-900 dark:text-white">Deposit and payment overview</p>
               <div className="mt-4 space-y-3 text-sm text-slate-600 dark:text-zinc-400">
                 <div className="rounded-2xl border border-zinc-200 bg-zinc-50 p-3 dark:border-zinc-800 dark:bg-zinc-900">
@@ -1052,7 +1057,7 @@ export default function BookingForm({ settings }: { settings: SettingsDTO }) {
                 </div>
               </div>
             </div>
-            <div className="space-y-4 rounded-3xl border border-zinc-200 bg-white p-5 dark:border-zinc-800 dark:bg-zinc-950">
+            <div className="space-y-4 rounded-2xl border border-zinc-200 bg-white p-5 dark:border-zinc-800 dark:bg-zinc-950">
               <div>
                 <p className="text-sm font-semibold text-slate-900 dark:text-white">Record a payment now</p>
                 <p className="mt-1 text-sm text-slate-600 dark:text-zinc-400">
@@ -1144,7 +1149,7 @@ export default function BookingForm({ settings }: { settings: SettingsDTO }) {
 
         {activeStep === 5 ? (
           <div className="grid gap-4 lg:grid-cols-[1.1fr_0.9fr]">
-            <div className="space-y-3 rounded-3xl border border-zinc-200 bg-white p-5 dark:border-zinc-800 dark:bg-zinc-950">
+            <div className="space-y-3 rounded-2xl border border-zinc-200 bg-white p-5 dark:border-zinc-800 dark:bg-zinc-950">
               <p className="text-sm font-semibold text-slate-900 dark:text-white">Booking summary</p>
               <div className="space-y-2 text-sm text-slate-600 dark:text-zinc-400">
                 <div className="rounded-2xl border border-zinc-200 bg-zinc-50 p-3 dark:border-zinc-800 dark:bg-zinc-900">
@@ -1168,7 +1173,7 @@ export default function BookingForm({ settings }: { settings: SettingsDTO }) {
                 </div>
               </div>
             </div>
-            <div className="rounded-3xl border border-zinc-200 bg-white p-5 dark:border-zinc-800 dark:bg-zinc-950">
+            <div className="rounded-2xl border border-zinc-200 bg-white p-5 dark:border-zinc-800 dark:bg-zinc-950">
               <p className="text-sm font-semibold text-slate-900 dark:text-white">Ready to create</p>
               <div className="mt-4 space-y-3 text-sm text-slate-600 dark:text-zinc-400">
                 <div className="rounded-2xl border border-zinc-200 bg-zinc-50 p-3 dark:border-zinc-800 dark:bg-zinc-900">
@@ -1212,6 +1217,6 @@ export default function BookingForm({ settings }: { settings: SettingsDTO }) {
           </div>
         </div>
       </form>
-    </PremiumCard>
+    </div>
   );
 }

@@ -12,7 +12,7 @@ type FloatingActionButtonProps = {
 
 /** Desktop floating action button (phones use the "+" in the bottom nav). */
 export default function FloatingActionButton({
-  href = "/bookings#new-booking",
+  href = "/bookings/new",
   label = "New booking",
   action,
 }: FloatingActionButtonProps) {

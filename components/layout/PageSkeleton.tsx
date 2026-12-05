@@ -2,7 +2,7 @@ import { appShell } from "@/lib/appStyles";
 
 type Variant = "dashboard" | "list" | "grid" | "detail" | "form" | "calendar";
 
-const block = "animate-pulse rounded-2xl bg-slate-200/80 dark:bg-white/[0.06]";
+const block = "animate-pulse rounded-2xl bg-slate-200/70 dark:bg-white/[0.06]";
 
 function Body({ variant }: { variant: Variant }) {
   switch (variant) {
@@ -74,16 +74,14 @@ function Body({ variant }: { variant: Variant }) {
  */
 export default function PageSkeleton({ variant = "list", label = "Loading" }: { variant?: Variant; label?: string }) {
   return (
-    <main className={`${appShell} overflow-x-clip`} aria-busy="true" aria-label={label}>
-      <div className="app-shell-grid mx-auto grid min-h-[100dvh] w-full max-w-[1800px] gap-5 px-0 py-5 lg:grid-cols-[280px_minmax(0,1fr)] lg:gap-6 lg:py-6">
-        <div className={`${block} hidden rounded-[30px] lg:block lg:sticky lg:top-6 lg:h-[calc(100dvh-3rem)]`} />
-        <section className="min-w-0 space-y-5">
-          <div className={`${block} h-32 rounded-[28px]`} />
-          <div className={`${block} h-16 max-w-md`} />
-          <Body variant={variant} />
-          <span className="sr-only">{label}…</span>
-        </section>
-      </div>
-    </main>
+    <div className={`${appShell} -mx-4 overflow-x-clip md:-mx-6 lg:-mx-8 lg:pl-64`} aria-busy="true" aria-label={label}>
+      <div className="fixed inset-y-0 left-0 hidden w-64 border-r border-slate-200 bg-white lg:block dark:border-white/10 dark:bg-slate-950" />
+      <div className="h-14 border-b border-slate-200/80 bg-white/85 sm:h-16 dark:border-white/10 dark:bg-slate-950/80" />
+      <section className="mx-auto w-full max-w-7xl space-y-6 px-4 pt-6 sm:px-6 lg:px-8 lg:pt-8">
+        <div className={`${block} h-14 max-w-md`} />
+        <Body variant={variant} />
+        <span className="sr-only">{label}…</span>
+      </section>
+    </div>
   );
 }

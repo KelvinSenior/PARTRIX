@@ -1,63 +1,96 @@
 "use client";
 
 import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { toastSuccess } from "@/components/ui/Toast";
+import { appAlertError, appBtnPrimary, appInput, appLabel } from "@/lib/appStyles";
+
+const categories = [
+  { value: "OPERATIONS", label: "Operations" },
+  { value: "MAINTENANCE", label: "Maintenance & repairs" },
+  { value: "PROCUREMENT", label: "New stock / procurement" },
+  { value: "MARKETING", label: "Marketing" },
+  { value: "OTHER", label: "Other" },
+];
 
 export default function ExpenseForm({ bookingId }: { bookingId?: string | null }) {
-  const [amount, setAmount] = useState(0);
-  const [category, setCategory] = useState('GENERAL');
-  const [vendor, setVendor] = useState('');
-  const [incurredAt, setIncurredAt] = useState(new Date().toISOString().slice(0,10));
-  const [notes, setNotes] = useState('');
+  const router = useRouter();
+  const [amount, setAmount] = useState("");
+  const [category, setCategory] = useState("OPERATIONS");
+  const [vendor, setVendor] = useState("");
+  const [incurredAt, setIncurredAt] = useState(() => new Date().toISOString().slice(0, 10));
+  const [notes, setNotes] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
-    if (amount <= 0) {
-      setError('Please enter an expense amount greater than zero.');
+    const value = Number(amount);
+    if (!Number.isFinite(value) || value <= 0) {
+      setError("Enter an expense amount greater than zero.");
       return;
     }
-    if (!category.trim()) {
-      setError('Please enter an expense category.');
+    if (!incurredAt) {
+      setError("Choose the date of the expense.");
       return;
     }
     setLoading(true);
     setError(null);
     try {
-      const res = await fetch('/api/expenses', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ bookingId, amount, category, vendor, incurredAt, notes }),
+      const res = await fetch("/api/expenses", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        // The API expects a full timestamp; store the chosen calendar day at UTC midnight.
+        body: JSON.stringify({ bookingId, amount: value, category, vendor, incurredAt: new Date(`${incurredAt}T00:00:00.000Z`).toISOString(), notes }),
       });
       if (!res.ok) {
         const payload = await res.json().catch(() => null);
-        throw new Error(payload?.message || 'Failed to record expense.');
+        const fields = payload?.details?.fields ?? {};
+        const first = Object.values(fields).flat()[0];
+        throw new Error((typeof first === "string" && first) || payload?.message || "Failed to record expense.");
       }
-      window.location.reload();
+      setAmount("");
+      setVendor("");
+      setNotes("");
+      toastSuccess("Expense recorded.");
+      router.refresh();
     } catch (err) {
-      setError((err as Error).message || 'Could not record expense');
+      setError((err as Error).message || "Could not record expense.");
     } finally {
       setLoading(false);
     }
   }
 
   return (
-    <form onSubmit={submit} className="space-y-3">
-      <div className="flex gap-2">
-        <input type="number" step="0.01" className="flex-1 rounded-md border border-zinc-300 bg-white px-3 py-2 text-zinc-950 placeholder-zinc-500 dark:border-zinc-600 dark:bg-zinc-900 dark:text-zinc-50 dark:placeholder-zinc-400" value={amount} onChange={(e) => { setAmount(Number(e.target.value)); if (error) setError(null); }} placeholder="Amount" />
-        <input className="rounded-md border border-zinc-300 bg-white px-3 py-2 text-zinc-950 placeholder-zinc-500 dark:border-zinc-600 dark:bg-zinc-900 dark:text-zinc-50 dark:placeholder-zinc-400" value={vendor} onChange={(e) => setVendor(e.target.value)} placeholder="Vendor" />
+    <form onSubmit={submit} className="space-y-4" noValidate>
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-1 2xl:grid-cols-2">
+        <label className={appLabel}>
+          Amount
+          <input type="number" inputMode="decimal" step="0.01" min="0" className={`${appInput} mt-1.5`} value={amount} onChange={(e) => { setAmount(e.target.value); if (error) setError(null); }} placeholder="0.00" required />
+        </label>
+        <label className={appLabel}>
+          Category
+          <select value={category} onChange={(e) => setCategory(e.target.value)} className={`${appInput} mt-1.5`}>
+            {categories.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+          </select>
+        </label>
+        <label className={appLabel}>
+          Date
+          <input type="date" className={`${appInput} mt-1.5`} value={incurredAt} onChange={(e) => setIncurredAt(e.target.value)} required />
+        </label>
+        <label className={appLabel}>
+          Vendor <span className="font-normal text-slate-400">(optional)</span>
+          <input className={`${appInput} mt-1.5`} value={vendor} onChange={(e) => setVendor(e.target.value)} maxLength={160} />
+        </label>
       </div>
-      <div className="flex gap-2">
-        <input type="date" aria-label="Expense date" className="rounded-md border border-zinc-300 bg-white px-3 py-2 text-zinc-950 dark:border-zinc-600 dark:bg-zinc-900 dark:text-zinc-50" value={incurredAt} onChange={(e) => setIncurredAt(e.target.value)} />
-        <input aria-label="Expense category" className="rounded-md border border-zinc-300 bg-white px-3 py-2 text-zinc-950 placeholder-zinc-500 dark:border-zinc-600 dark:bg-zinc-900 dark:text-zinc-50 dark:placeholder-zinc-400" value={category} onChange={(e) => { setCategory(e.target.value); if (error) setError(null); }} placeholder="Category" />
-      </div>
-      <div>
-        <input className="w-full rounded-md border border-zinc-300 bg-white px-3 py-2 text-zinc-950 placeholder-zinc-500 dark:border-zinc-600 dark:bg-zinc-900 dark:text-zinc-50 dark:placeholder-zinc-400" placeholder="Notes" value={notes} onChange={(e) => setNotes(e.target.value)} />
-      </div>
-      {error ? <p className="text-sm text-rose-600">{error}</p> : null}
-      <div>
-        <button disabled={loading} className="rounded-md bg-rose-600 px-4 py-2 text-white hover:bg-rose-700 disabled:opacity-50 dark:bg-rose-700 dark:hover:bg-rose-600">{loading ? 'Saving...' : 'Record Expense'}</button>
-      </div>
+      <label className={appLabel}>
+        Notes <span className="font-normal text-slate-400">(optional)</span>
+        <input className={`${appInput} mt-1.5`} value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={500} />
+      </label>
+      {error ? <p role="alert" className={appAlertError}>{error}</p> : null}
+      <button type="submit" disabled={loading} className={`${appBtnPrimary} w-full sm:w-auto`}>
+        {loading ? "Saving…" : "Record expense"}
+      </button>
     </form>
   );
 }

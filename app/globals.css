@@ -1,11 +1,11 @@
 @import "tailwindcss";
 
 :root {
-  --app-bg: #f8fafc;
-  --app-surface: rgba(255, 255, 255, 0.96);
+  --app-bg: #f6f7f9;
+  --app-surface: #ffffff;
   --app-border: rgba(15, 23, 42, 0.1);
   --app-accent: #0891b2;
-  --background: #f8fafc;
+  --background: #f6f7f9;
   --foreground: #0f172a;
   --muted: #64748b;
   color-scheme: light;
@@ -13,11 +13,11 @@
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --app-bg: #0b1020;
-    --app-surface: rgba(255, 255, 255, 0.04);
-    --app-border: rgba(34, 211, 238, 0.12);
+    --app-bg: #0a0f1c;
+    --app-surface: #0f172a;
+    --app-border: rgba(148, 163, 184, 0.16);
     --app-accent: #22d3ee;
-    --background: #0b1020;
+    --background: #0a0f1c;
     --foreground: #f8fafc;
     --muted: #94a3b8;
     color-scheme: dark;
@@ -27,7 +27,7 @@
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-sans: var(--font-inter), "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-mono: "Fira Code", "Courier New", monospace;
 }
 
@@ -52,33 +52,18 @@ body {
   -webkit-tap-highlight-color: transparent;
 }
 
-/* Premium app shell */
+/* App shell: calm, flat canvas so content and data stand out. */
 .app-shell {
   position: relative;
-  background:
-    radial-gradient(circle at top, rgba(8, 145, 178, 0.12), transparent 42%),
-    linear-gradient(160deg, #ffffff 0%, #f8fafc 48%, #eef2ff 100%);
+  background: var(--app-bg);
+  font-feature-settings: "cv11", "ss01";
 }
 
-@media (prefers-color-scheme: dark) {
-  .app-shell {
-    background:
-      radial-gradient(circle at top, rgba(34, 211, 238, 0.14), transparent 42%),
-      linear-gradient(160deg, #050816 0%, #0b1020 48%, #050816 100%);
-  }
-}
-
-.app-shell::before {
-  content: "";
-  pointer-events: none;
-  position: fixed;
-  inset: 0;
-  background-image:
-    linear-gradient(rgba(148, 163, 184, 0.05) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(148, 163, 184, 0.05) 1px, transparent 1px);
-  background-size: 28px 28px;
-  opacity: 0.35;
-  z-index: 0;
+/* Align digits in money and counts. */
+.tabular-nums,
+td,
+.font-mono {
+  font-variant-numeric: tabular-nums;
 }
 
 .app-shell-grid {
@@ -228,5 +213,20 @@ body {
   *::after {
     transition-duration: 1ms !important;
     scroll-behavior: auto !important;
+  }
+}
+
+/* Chart series colours (validated for colour-vision deficiency on both surfaces). */
+:root {
+  --viz-series-1: #0891b2; /* revenue / primary series */
+  --viz-series-2: #e8590c; /* expenses */
+  --viz-grid: rgba(15, 23, 42, 0.08);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --viz-series-1: #0ea5c6;
+    --viz-series-2: #e76624;
+    --viz-grid: rgba(148, 163, 184, 0.14);
   }
 }

@@ -11,3 +11,5 @@ export { default as Skeleton } from "./Skeleton";
 export { default as Textarea } from "./Textarea";
 export { default as UiProvider } from "./UiProvider";
 export { toastSuccess, toastError } from "./Toast";
+export { default as StatusBadge, humanizeStatus } from "./StatusBadge";
+export { ConfirmProvider, useConfirm } from "./ConfirmDialog";

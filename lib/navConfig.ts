@@ -31,16 +31,37 @@ export type NavItem = {
 
 export const primaryNavItems: NavItem[] = [
   { label: "Overview", href: "/dashboard", icon: LayoutDashboard },
-  { label: "Bookings", href: "/bookings", icon: CalendarDays },
   { label: "Calendar", href: "/calendar", icon: CalendarRange, permission: "bookings:read" },
+  { label: "Bookings", href: "/bookings", icon: CalendarDays },
   { label: "Deliveries", href: "/deliveries", icon: Truck },
   { label: "Inventory", href: "/inventory", icon: Package },
+  { label: "Damage", href: "/damage", icon: AlertTriangle },
   { label: "Customers", href: "/customers", icon: Users },
   { label: "Finance", href: "/finance", icon: Wallet, permission: "finance:read" },
   { label: "Notifications", href: "/notifications", icon: Bell },
   { label: "Settings", href: "/settings", icon: Settings },
-  { label: "Damage", href: "/damage", icon: AlertTriangle },
 ];
+
+/** Sidebar sections (labels shown above each group). */
+export const navGroups: Array<{ label: string; hrefs: string[] }> = [
+  { label: "Overview", hrefs: ["/dashboard", "/calendar"] },
+  { label: "Operations", hrefs: ["/bookings", "/deliveries", "/inventory", "/damage"] },
+  { label: "Business", hrefs: ["/customers", "/finance"] },
+  { label: "Workspace", hrefs: ["/notifications", "/settings"] },
+];
+
+export function getNavGroupsForRole(role: UserRole) {
+  const allowed = getNavItemsForRole(role);
+  return navGroups
+    .map((group) => ({ label: group.label, items: allowed.filter((item) => group.hrefs.includes(item.href)) }))
+    .filter((group) => group.items.length > 0);
+}
+
+/** Title of the section the user is in, for the top bar. */
+export function getSectionTitle(pathname: string) {
+  if (pathname.startsWith("/profile")) return "Profile";
+  return primaryNavItems.find((item) => isNavActive(pathname, item.href))?.label ?? "Partrix";
+}
 
 /** Bottom-bar tabs on phones: two either side of the central "+" button. */
 export const mobileTabsLeft: NavItem[] = [
@@ -68,7 +89,7 @@ export type QuickAction = NavItem & { description: string; action?: "add-invento
 
 /** Create actions offered by the mobile "+" button. */
 export const quickActions: QuickAction[] = [
-  { label: "New booking", description: "Reserve items for a customer", href: "/bookings#new-booking", icon: CalendarPlus, permission: "bookings:create" },
+  { label: "New booking", description: "Reserve items for a customer", href: "/bookings/new", icon: CalendarPlus, permission: "bookings:create" },
   { label: "Add inventory item", description: "Add stock to your catalogue", href: "/inventory?add=1", icon: PackagePlus, permission: "inventory:write", action: "add-inventory" },
   { label: "Add customer", description: "Save a new customer", href: "/customers/add", icon: UserPlus, permission: "customers:write" },
   { label: "Schedule delivery", description: "Plan a drop-off for a booking", href: "/deliveries/add", icon: TruckIcon, permission: "deliveries:write" },

@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { BookingDTO } from "@/types/booking";
-import { appCard, appCardInner, appBtnPrimary, appInput, appEyebrow } from "@/lib/appStyles";
+import { appAlertError, appAlertSuccess, appBtnPrimary, appCard, appCardInner, appInput } from "@/lib/appStyles";
 import { RefreshCcw } from "lucide-react";
 
 export default function BookingReturnForm({ booking }: { booking: BookingDTO }) {
@@ -104,10 +104,10 @@ export default function BookingReturnForm({ booking }: { booking: BookingDTO }) 
   const allReturned = booking.bookingItems.every(i => i.returnedQuantity >= i.quantity);
 
   return (
-    <section id="returns" className={`${appCard} border border-slate-200/80 dark:border-cyan-200/10`}>
-      <div className="mb-6">
-        <p className={appEyebrow}>Returns Management</p>
-        <h3 className="mt-1 text-xl font-semibold text-slate-900 dark:text-white">Return items for this booking</h3>
+    <section id="returns" className={`${appCard} scroll-mt-24`} aria-labelledby="returns-heading">
+      <div className="mb-4">
+        <h2 id="returns-heading" className="text-base font-semibold text-slate-900 dark:text-white">Record returns</h2>
+        <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">Enter how many of each item came back, and how many of those are damaged.</p>
       </div>
 
       <form onSubmit={handleReturn} className="space-y-4">
@@ -124,35 +124,31 @@ export default function BookingReturnForm({ booking }: { booking: BookingDTO }) 
                 </p>
               </div>
               <div className="grid gap-3 grid-cols-1 sm:grid-cols-3">
-                <div>
-                  <label className="mb-1 block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-zinc-500">
-                    Return quantity
-                  </label>
+                <label className="block text-xs font-medium text-slate-500 dark:text-slate-400">
+                  Returned now
                   <input
                     type="number"
                     min="0"
                     max={availableToReturn}
                     value={returnQuantities[item.id] ?? 0}
                     onChange={(event) => updateQuantity(item.id, Number(event.target.value))}
-                    className={`${appInput} py-1.5 px-3 text-sm`}
+                    className={`${appInput} mt-1`}
                   />
-                </div>
-                <div>
-                  <label className="mb-1 block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-zinc-500">
-                    Damaged quantity
-                  </label>
+                </label>
+                <label className="block text-xs font-medium text-slate-500 dark:text-slate-400">
+                  Of which damaged
                   <input
                     type="number"
                     min="0"
                     max={returnQuantities[item.id] ?? 0}
                     value={damagedQuantities[item.id] ?? 0}
                     onChange={(event) => updateDamagedQuantity(item.id, Number(event.target.value))}
-                    className={`${appInput} py-1.5 px-3 text-sm`}
+                    className={`${appInput} mt-1`}
                   />
-                </div>
-                <div className="flex flex-col justify-between rounded-xl border border-slate-200 bg-slate-100/80 p-3 text-xs text-slate-600 dark:border-zinc-900 dark:bg-zinc-950 dark:text-zinc-400">
-                  <span>Available to return</span>
-                  <span className="mt-1 text-lg font-bold text-slate-900 dark:text-white">{availableToReturn}</span>
+                </label>
+                <div className="flex flex-col justify-center rounded-xl bg-white px-3 py-2 text-xs text-slate-500 dark:bg-white/5 dark:text-slate-400">
+                  <span>Still out</span>
+                  <span className="text-lg font-semibold tabular-nums text-slate-900 dark:text-white">{availableToReturn}</span>
                 </div>
               </div>
             </div>
@@ -160,15 +156,11 @@ export default function BookingReturnForm({ booking }: { booking: BookingDTO }) 
         })}
 
         {message && (
-          <div className="rounded-xl border border-emerald-300/70 bg-emerald-50 px-4 py-3 text-sm text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300">
-            {message}
-          </div>
+          <div role="status" className={appAlertSuccess}>{message}</div>
         )}
 
         {error && (
-          <div className="rounded-xl border border-rose-300/70 bg-rose-50 px-4 py-3 text-sm text-rose-700 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-300">
-            {error}
-          </div>
+          <div role="alert" className={appAlertError}>{error}</div>
         )}
 
         {allReturned ? (

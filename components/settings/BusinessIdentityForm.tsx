@@ -93,7 +93,7 @@ export default function BusinessIdentityForm({
   }
 
   return (
-    <div className="space-y-6 rounded-3xl border border-slate-200/80 bg-white/90 p-6 shadow-[0_10px_34px_rgba(15,23,42,0.08)] dark:border-white/10 dark:bg-slate-950/50 dark:shadow-none">
+    <div className="space-y-6 rounded-2xl border border-slate-200/80 bg-white/90 p-6 shadow-[0_10px_34px_rgba(15,23,42,0.08)] dark:border-white/10 dark:bg-slate-950/50 dark:shadow-none">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <h3 className="text-base font-semibold text-slate-900 dark:text-white">Business identity</h3>
@@ -105,7 +105,7 @@ export default function BusinessIdentityForm({
       </div>
 
       <div className="grid gap-6 lg:grid-cols-[280px_minmax(0,1fr)]">
-        <div className="rounded-3xl border border-slate-200/70 bg-slate-50 p-4 dark:border-zinc-800 dark:bg-zinc-900/70">
+        <div className="rounded-2xl border border-slate-200/70 bg-slate-50 p-4 dark:border-zinc-800 dark:bg-zinc-900/70">
           <div className="flex h-40 items-center justify-center rounded-2xl border border-dashed border-slate-300 bg-white/80 dark:border-zinc-700 dark:bg-zinc-950/80">
             {logoSrc ? (
               <span className="relative block h-full w-full"><Image src={logoSrc} alt="Business logo preview" fill unoptimized sizes="280px" className="rounded-2xl object-contain p-2" /></span>
@@ -174,12 +174,12 @@ export default function BusinessIdentityForm({
             </label>
           </div>
 
-          <div className="rounded-3xl border border-slate-200/70 bg-slate-50 p-4 dark:border-zinc-800 dark:bg-zinc-900/70">
+          <div className="rounded-2xl border border-slate-200/70 bg-slate-50 p-4 dark:border-zinc-800 dark:bg-zinc-900/70">
             <h4 className="text-sm font-semibold text-slate-900 dark:text-white">Live preview</h4>
             <div className="mt-3 rounded-2xl border border-slate-200 bg-white p-4 dark:border-zinc-700 dark:bg-zinc-950">
               <div className="flex items-start justify-between gap-3">
                 <div>
-                  <p className="text-xs uppercase tracking-[0.22em] text-slate-500 dark:text-zinc-400">Business identity</p>
+                  <p className="text-xs uppercase tracking-wider text-slate-500 dark:text-zinc-400">Business identity</p>
                   <p className="mt-2 text-lg font-semibold text-slate-900 dark:text-white">{settings.business.name || "Your business"}</p>
                   <p className="mt-1 text-sm text-slate-600 dark:text-zinc-400">{[settings.business.address, settings.business.city, settings.business.country].filter(Boolean).join(", ") || "Your address"}</p>
                 </div>
