@@ -22,6 +22,7 @@ import {
   UserRound,
   X,
 } from "lucide-react";
+import NumberInput, { selectAllOnFocus } from "@/components/ui/NumberInput";
 
 const steps = [
   { key: "customer", title: "Customer", description: "Select or add a customer" },
@@ -956,11 +957,11 @@ export default function BookingForm({ settings }: { settings: SettingsDTO }) {
                         <div className="mt-3 grid gap-2 sm:grid-cols-2">
                           <label className="block text-xs font-medium text-zinc-700 dark:text-zinc-300">
                             Quantity
-                            <input type="number" min="1" value={item.quantity} onChange={(event) => updateItem(index, { quantity: Number(event.target.value) })} className="mt-1 w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-sm text-zinc-950 outline-none transition focus:border-cyan-500 dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-100" />
+                            <NumberInput min={1} integer value={item.quantity} onValueChange={(quantity) => updateItem(index, { quantity })} className="mt-1 w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-sm text-zinc-950 outline-none transition focus:border-cyan-500 dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-100" />
                           </label>
                           <label className="block text-xs font-medium text-zinc-700 dark:text-zinc-300">
                             Discount
-                            <input type="number" min="0" step="0.01" value={item.discount} onChange={(event) => updateItem(index, { discount: Number(event.target.value) })} className="mt-1 w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-sm text-zinc-950 outline-none transition focus:border-cyan-500 dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-100" />
+                            <NumberInput min={0} step="0.01" value={item.discount} onValueChange={(discount) => updateItem(index, { discount })} className="mt-1 w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-sm text-zinc-950 outline-none transition focus:border-cyan-500 dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-100" />
                           </label>
                         </div>
                       </div>
@@ -999,21 +1000,21 @@ export default function BookingForm({ settings }: { settings: SettingsDTO }) {
               <div className="mt-4 space-y-3">
                 <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300">
                   Delivery fee
-                  <input type="number" min="0" step="0.01" value={deliveryFee} onChange={(event) => setDeliveryFee(event.target.value)} className="mt-2 w-full rounded-2xl border border-zinc-200 bg-zinc-50 px-4 py-3 text-sm text-zinc-950 outline-none transition focus:border-cyan-500 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-100" />
+                  <input type="number" onFocus={selectAllOnFocus} min="0" step="0.01" value={deliveryFee} onChange={(event) => setDeliveryFee(event.target.value)} className="mt-2 w-full rounded-2xl border border-zinc-200 bg-zinc-50 px-4 py-3 text-sm text-zinc-950 outline-none transition focus:border-cyan-500 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-100" />
                 </label>
                 <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300">
                   Setup fee
-                  <input type="number" min="0" step="0.01" value={setupFee} onChange={(event) => setSetupFee(event.target.value)} className="mt-2 w-full rounded-2xl border border-zinc-200 bg-zinc-50 px-4 py-3 text-sm text-zinc-950 outline-none transition focus:border-cyan-500 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-100" />
+                  <input type="number" onFocus={selectAllOnFocus} min="0" step="0.01" value={setupFee} onChange={(event) => setSetupFee(event.target.value)} className="mt-2 w-full rounded-2xl border border-zinc-200 bg-zinc-50 px-4 py-3 text-sm text-zinc-950 outline-none transition focus:border-cyan-500 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-100" />
                 </label>
                 <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300">
                   Booking discount
-                  <input type="number" min="0" step="0.01" value={discount} onChange={(event) => setDiscount(event.target.value)} className="mt-2 w-full rounded-2xl border border-zinc-200 bg-zinc-50 px-4 py-3 text-sm text-zinc-950 outline-none transition focus:border-cyan-500 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-100" />
+                  <input type="number" onFocus={selectAllOnFocus} min="0" step="0.01" value={discount} onChange={(event) => setDiscount(event.target.value)} className="mt-2 w-full rounded-2xl border border-zinc-200 bg-zinc-50 px-4 py-3 text-sm text-zinc-950 outline-none transition focus:border-cyan-500 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-100" />
                 </label>
                 <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300">
                   Refundable deposit amount (optional)
                   <input
                     ref={depositAmountRef}
-                    type="number"
+                    type="number" onFocus={selectAllOnFocus}
                     min="0"
                     max="9999999999.99"
                     step="0.01"
@@ -1068,7 +1069,7 @@ export default function BookingForm({ settings }: { settings: SettingsDTO }) {
                 Amount received
                 <input
                   ref={paymentAmountRef}
-                  type="number"
+                  type="number" onFocus={selectAllOnFocus}
                   min="0.01"
                   max="9999999999.99"
                   step="0.01"

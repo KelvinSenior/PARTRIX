@@ -9,6 +9,7 @@ import type { SettingsDTO } from "@/types/settings";
 import PremiumButton from "@/components/ui/PremiumButton";
 import { appCard, appCardInner, appEyebrow } from "@/lib/appStyles";
 import { formatAmount } from "@/lib/branding";
+import NumberInput from "@/components/ui/NumberInput";
 
 type Line = {
   key: string;
@@ -277,11 +278,11 @@ export default function BookingItemEditor({ booking, settings }: { booking: Book
               <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
                 <label className="block text-sm font-medium text-slate-700 dark:text-zinc-300">
                   Quantity
-                  <input type="number" min="1" step="1" inputMode="numeric" value={line.quantity} onChange={(event) => updateLine(line.key, { quantity: Math.max(1, Math.floor(Number(event.target.value)) || 1) })} disabled={!canEdit} className={inputClass} />
+                  <NumberInput min={1} integer value={line.quantity} onValueChange={(quantity) => updateLine(line.key, { quantity })} disabled={!canEdit} className={inputClass} />
                 </label>
                 <label className="block text-sm font-medium text-slate-700 dark:text-zinc-300">
                   Discount
-                  <input type="number" min="0" step="0.01" inputMode="decimal" value={line.discount} onChange={(event) => updateLine(line.key, { discount: Math.max(0, Number(event.target.value) || 0) })} disabled={!canEdit} className={inputClass} />
+                  <NumberInput min={0} step="0.01" value={line.discount} onValueChange={(discount) => updateLine(line.key, { discount: Math.max(0, discount) })} disabled={!canEdit} className={inputClass} />
                 </label>
                 <label className="block text-sm font-medium text-slate-700 dark:text-zinc-300">
                   Notes

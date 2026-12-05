@@ -25,6 +25,7 @@ import type { PaymentMethod } from "@/types/finance";
 import Switch from "@/components/ui/Switch";
 import { useConfirm } from "@/components/ui/ConfirmDialog";
 import { toastError, toastSuccess } from "@/components/ui/Toast";
+import { selectAllOnFocus } from "@/components/ui/NumberInput";
 
 const paymentMethods: Array<{ value: PaymentMethod; label: string }> = [
   { value: "CASH", label: "Cash" },
@@ -468,13 +469,13 @@ export default function SettingsForm({ initialSettings }: { initialSettings: Set
       <Section id="rentals" title="Rentals & deposits" description="Defaults used when you create a booking.">
         <div className="grid gap-4 sm:grid-cols-2">
           <Field id="rental.defaultRentalTermDays" label="Default rental length (days)" error={errors["rental.defaultRentalTermDays"]} hint="Pre-fills the return date on new bookings.">
-            <input {...fieldProps("rental.defaultRentalTermDays")} type="number" min={1} step={1} inputMode="numeric" value={Number.isFinite(settings.rental.defaultRentalTermDays) ? settings.rental.defaultRentalTermDays : ""} onChange={(e) => setField("rental.defaultRentalTermDays", e.target.valueAsNumber)} className={inputClass("rental.defaultRentalTermDays")} />
+            <input {...fieldProps("rental.defaultRentalTermDays")} type="number" onFocus={selectAllOnFocus} min={1} step={1} inputMode="numeric" value={Number.isFinite(settings.rental.defaultRentalTermDays) ? settings.rental.defaultRentalTermDays : ""} onChange={(e) => setField("rental.defaultRentalTermDays", e.target.valueAsNumber)} className={inputClass("rental.defaultRentalTermDays")} />
           </Field>
           <Field id="deposit.requiredDepositPercent" label="Refundable deposit (%)" error={errors["deposit.requiredDepositPercent"]} hint="Suggested deposit as a share of the booking total.">
-            <input {...fieldProps("deposit.requiredDepositPercent")} type="number" min={0} max={100} step="any" inputMode="decimal" value={Number.isFinite(settings.deposit.requiredDepositPercent) ? settings.deposit.requiredDepositPercent : ""} onChange={(e) => setField("deposit.requiredDepositPercent", e.target.valueAsNumber)} className={inputClass("deposit.requiredDepositPercent")} />
+            <input {...fieldProps("deposit.requiredDepositPercent")} type="number" onFocus={selectAllOnFocus} min={0} max={100} step="any" inputMode="decimal" value={Number.isFinite(settings.deposit.requiredDepositPercent) ? settings.deposit.requiredDepositPercent : ""} onChange={(e) => setField("deposit.requiredDepositPercent", e.target.valueAsNumber)} className={inputClass("deposit.requiredDepositPercent")} />
           </Field>
           <Field id="deposit.holdPeriodDays" label="Deposit hold period (days)" error={errors["deposit.holdPeriodDays"]} badge={<NotActiveBadge />} hint="Kept for your records; not applied automatically.">
-            <input {...fieldProps("deposit.holdPeriodDays")} type="number" min={0} step={1} inputMode="numeric" value={Number.isFinite(settings.deposit.holdPeriodDays) ? settings.deposit.holdPeriodDays : ""} onChange={(e) => setField("deposit.holdPeriodDays", e.target.valueAsNumber)} className={inputClass("deposit.holdPeriodDays")} />
+            <input {...fieldProps("deposit.holdPeriodDays")} type="number" onFocus={selectAllOnFocus} min={0} step={1} inputMode="numeric" value={Number.isFinite(settings.deposit.holdPeriodDays) ? settings.deposit.holdPeriodDays : ""} onChange={(e) => setField("deposit.holdPeriodDays", e.target.valueAsNumber)} className={inputClass("deposit.holdPeriodDays")} />
           </Field>
           <Field id="deposit.refundPolicy" label="Deposit refund policy" badge={<NotActiveBadge />} hint="Kept for your records; not applied automatically.">
             <select {...fieldProps("deposit.refundPolicy")} value={settings.deposit.refundPolicy} onChange={(e) => setField("deposit.refundPolicy", e.target.value)} className={appInput}>

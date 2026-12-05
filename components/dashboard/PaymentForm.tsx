@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { toastSuccess } from "@/components/ui/Toast";
 import { appAlertError, appBtnPrimary, appInput, appLabel } from "@/lib/appStyles";
+import { selectAllOnFocus } from "@/components/ui/NumberInput";
 
 const methods = [
   { value: "CASH", label: "Cash" },
@@ -56,7 +57,7 @@ export default function PaymentForm({ bookingId }: { bookingId?: string | null }
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-1 2xl:grid-cols-2">
         <label className={appLabel}>
           Amount
-          <input type="number" inputMode="decimal" step="0.01" min="0" className={`${appInput} mt-1.5`} value={amount} onChange={(e) => { setAmount(e.target.value); if (error) setError(null); }} placeholder="0.00" required />
+          <input type="number" onFocus={selectAllOnFocus} inputMode="decimal" step="0.01" min="0" className={`${appInput} mt-1.5`} value={amount} onChange={(e) => { setAmount(e.target.value); if (error) setError(null); }} placeholder="0.00" required />
         </label>
         <label className={appLabel}>
           Method

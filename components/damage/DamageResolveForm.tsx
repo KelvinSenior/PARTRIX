@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { appAlertError, appBtnPrimary, appInput } from "@/lib/appStyles";
 import { Check } from "lucide-react";
+import { selectAllOnFocus } from "@/components/ui/NumberInput";
 
 export default function DamageResolveForm({ damageReportId }: { damageReportId: string }) {
   const router = useRouter();
@@ -64,7 +65,7 @@ export default function DamageResolveForm({ damageReportId }: { damageReportId: 
           Charge to customer <span className="font-normal text-slate-400">(optional)</span>
         </label>
         <input
-          type="number"
+          type="number" onFocus={selectAllOnFocus}
           step="0.01"
           placeholder="0.00"
           value={customerCharge}

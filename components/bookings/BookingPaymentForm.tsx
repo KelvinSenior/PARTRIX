@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { appAlertError, appAlertSuccess, appBtnPrimary, appCard, appInput, appLabel, appTextarea } from "@/lib/appStyles";
 import type { PaymentMethod } from "@/types/finance";
 import type { SettingsDTO } from "@/types/settings";
+import NumberInput from "@/components/ui/NumberInput";
 
 const paymentMethods = [
   { label: "Cash", value: "CASH" },
@@ -81,14 +82,13 @@ export default function BookingPaymentForm({ bookingId, settings }: { bookingId:
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-1 2xl:grid-cols-2">
           <label className={appLabel}>
             Amount
-            <input
-              type="number"
-              inputMode="decimal"
-              min="0"
+            <NumberInput
+              min={0}
               step="0.01"
               placeholder="0.00"
-              value={amount || ""}
-              onChange={(e) => setAmount(Number(e.target.value))}
+              value={amount}
+              blankWhenEmpty
+              onValueChange={setAmount}
               className={`${appInput} mt-1.5`}
             />
           </label>

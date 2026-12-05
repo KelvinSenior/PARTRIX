@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { toastSuccess } from "@/components/ui/Toast";
 import { appAlertError, appBtnPrimary, appBtnSecondary, appInput, appLabel, appTextarea } from "@/lib/appStyles";
+import NumberInput from "@/components/ui/NumberInput";
 
 const severities = [
   { value: "MINOR", label: "Minor", hint: "Cosmetic; still rentable" },
@@ -54,7 +55,7 @@ export default function DamageForm({ inventoryItems }: { inventoryItems: { id: s
         </label>
         <label className={appLabel}>
           Quantity
-          <input type="number" min={1} step={1} inputMode="numeric" value={quantity} onChange={(e) => setQuantity(Math.max(1, Math.floor(Number(e.target.value)) || 1))} className={`${appInput} mt-1.5`} required />
+          <NumberInput min={1} integer value={quantity} onValueChange={setQuantity} className={`${appInput} mt-1.5`} required />
         </label>
       </div>
 

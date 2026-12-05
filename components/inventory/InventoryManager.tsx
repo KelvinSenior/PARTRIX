@@ -34,6 +34,7 @@ import type {
   InventoryListResponse,
   InventoryStatus,
 } from "@/types/inventory";
+import { selectAllOnFocus } from "@/components/ui/NumberInput";
 
 type FormState = {
   sku: string;
@@ -920,7 +921,7 @@ export default function InventoryManager({
                       onChange={(event) =>
                         updateForm("rentalPrice", event.target.value)
                       }
-                      type="number"
+                      type="number" onFocus={selectAllOnFocus}
                       min="0"
                       step="0.01"
                       className={appInput}
@@ -933,7 +934,7 @@ export default function InventoryManager({
                       onChange={(event) =>
                         updateForm("costPrice", event.target.value)
                       }
-                      type="number"
+                      type="number" onFocus={selectAllOnFocus}
                       min="0"
                       step="0.01"
                       className={appInput}
@@ -946,7 +947,7 @@ export default function InventoryManager({
                       onChange={(event) =>
                         updateForm("damageFee", event.target.value)
                       }
-                      type="number"
+                      type="number" onFocus={selectAllOnFocus}
                       min="0"
                       step="0.01"
                       className={appInput}
@@ -962,7 +963,7 @@ export default function InventoryManager({
                       onChange={(event) =>
                         updateForm("totalQuantity", event.target.value)
                       }
-                      type="number"
+                      type="number" onFocus={selectAllOnFocus}
                       min="0"
                       step="1"
                       className={appInput}
@@ -975,7 +976,7 @@ export default function InventoryManager({
                       onChange={(event) =>
                         updateForm("rentedQuantity", event.target.value)
                       }
-                      type="number"
+                      type="number" onFocus={selectAllOnFocus}
                       min="0"
                       step="1"
                       className={appInput}
@@ -988,7 +989,7 @@ export default function InventoryManager({
                       onChange={(event) =>
                         updateForm("damagedQuantity", event.target.value)
                       }
-                      type="number"
+                      type="number" onFocus={selectAllOnFocus}
                       min="0"
                       step="1"
                       className={appInput}
@@ -1001,7 +1002,7 @@ export default function InventoryManager({
                       onChange={(event) =>
                         updateForm("minimumThreshold", event.target.value)
                       }
-                      type="number"
+                      type="number" onFocus={selectAllOnFocus}
                       min="0"
                       step="1"
                       className={appInput}

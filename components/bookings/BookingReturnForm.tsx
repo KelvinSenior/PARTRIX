@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import type { BookingDTO } from "@/types/booking";
 import { appAlertError, appAlertSuccess, appBtnPrimary, appCard, appCardInner, appInput } from "@/lib/appStyles";
 import { RefreshCcw } from "lucide-react";
+import NumberInput from "@/components/ui/NumberInput";
 
 export default function BookingReturnForm({ booking }: { booking: BookingDTO }) {
   const router = useRouter();
@@ -126,23 +127,23 @@ export default function BookingReturnForm({ booking }: { booking: BookingDTO }) 
               <div className="grid gap-3 grid-cols-1 sm:grid-cols-3">
                 <label className="block text-xs font-medium text-slate-500 dark:text-slate-400">
                   Returned now
-                  <input
-                    type="number"
-                    min="0"
+                  <NumberInput
+                    min={0}
                     max={availableToReturn}
+                    integer
                     value={returnQuantities[item.id] ?? 0}
-                    onChange={(event) => updateQuantity(item.id, Number(event.target.value))}
+                    onValueChange={(value) => updateQuantity(item.id, value)}
                     className={`${appInput} mt-1`}
                   />
                 </label>
                 <label className="block text-xs font-medium text-slate-500 dark:text-slate-400">
                   Of which damaged
-                  <input
-                    type="number"
-                    min="0"
+                  <NumberInput
+                    min={0}
                     max={returnQuantities[item.id] ?? 0}
+                    integer
                     value={damagedQuantities[item.id] ?? 0}
-                    onChange={(event) => updateDamagedQuantity(item.id, Number(event.target.value))}
+                    onValueChange={(value) => updateDamagedQuantity(item.id, value)}
                     className={`${appInput} mt-1`}
                   />
                 </label>
