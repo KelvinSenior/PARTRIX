@@ -8,6 +8,7 @@ import { appAlertInfo, appCard, appSectionTitle, appSubtitle } from "@/lib/appSt
 import SettingsForm from "@/components/settings/SettingsForm";
 import TeamMembersPanel from "@/components/settings/TeamMembersPanel";
 import SettingsRefreshButton from "@/components/settings/SettingsRefreshButton";
+import SettingsNav, { type SettingsNavItem } from "@/components/settings/SettingsNav";
 import AuditLogPanel from "@/components/settings/AuditLogPanel";
 import Pagination from "@/components/ui/Pagination";
 import { parsePageParams } from "@/lib/pagination";
@@ -28,50 +29,64 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
     ? await listActivityLogs(parsePageParams(await searchParams, { pageKey: "auditPage", defaultPageSize: 50 }))
     : null;
 
+  const navItems: SettingsNavItem[] = [
+    ...(canManageSettings
+      ? [
+          { id: "business", label: "Business profile" },
+          { id: "regional", label: "Currency & region" },
+          { id: "rentals", label: "Rentals & deposits" },
+          { id: "payments", label: "Payments & invoices" },
+          { id: "notifications", label: "Notifications" },
+        ]
+      : [{ id: "workspace", label: "Workspace" }]),
+    { id: "team", label: "Team" },
+    ...(canReadAudit ? [{ id: "activity", label: "Activity log" }] : []),
+  ];
+
   return (
     <AppShell user={user}>
-      <PageHeader
-        title="Settings"
-        description="Your business details, rental and payment rules, invoices, team and activity history."
-      />
+      <PageHeader title="Settings" description="Your business details, money and rental rules, team and activity history." />
 
-      <section className={appCard} aria-labelledby="workspace-settings-heading">
-        <h2 id="workspace-settings-heading" className={appSectionTitle}>Workspace</h2>
-        <p className={`${appSubtitle} mt-1`}>Business identity, rental terms, deposits, payments, invoices, notifications and regional formats.</p>
-        <div className="mt-6">
+      <div className="grid gap-6 lg:grid-cols-[200px_minmax(0,1fr)] lg:items-start">
+        <SettingsNav items={navItems} />
+
+        <div className="min-w-0 space-y-6">
           {canManageSettings ? (
             <SettingsForm initialSettings={settings} />
           ) : (
-            <p className={appAlertInfo}>Workspace settings can only be changed by an administrator.</p>
+            <section id="workspace" aria-labelledby="workspace-heading" className={`${appCard} scroll-mt-24`}>
+              <h2 id="workspace-heading" className={appSectionTitle}>Workspace</h2>
+              <p className={`${appAlertInfo} mt-4`}>Only an administrator can change workspace settings.</p>
+            </section>
           )}
-        </div>
-      </section>
 
-      <section className={appCard} aria-labelledby="team-heading">
-        <h2 id="team-heading" className={appSectionTitle}>Team</h2>
-        <p className={`${appSubtitle} mt-1`}>Invite people, set their role, and help them back in if they forget their password.</p>
-        <TeamMembersPanel canManageMembers={canManageMembers} />
-      </section>
+          <section id="team" aria-labelledby="team-heading" className={`${appCard} scroll-mt-24`}>
+            <h2 id="team-heading" className={appSectionTitle}>Team</h2>
+            <p className={`${appSubtitle} mt-1`}>Invite people, choose what they can do, and help them back in if they forget their password.</p>
+            <TeamMembersPanel canManageMembers={canManageMembers} currentUserId={user.id} settings={settings} />
+          </section>
 
-      {canReadAudit ? (
-        <section className={appCard} aria-labelledby="audit-heading">
-          <div className="flex items-start justify-between gap-3">
-            <div>
-              <h2 id="audit-heading" className={appSectionTitle}>Activity log</h2>
-              <p className={`${appSubtitle} mt-1`}>Who changed what, newest first.</p>
-            </div>
-            <SettingsRefreshButton />
-          </div>
-          <div className="mt-5">
-            <AuditLogPanel logs={auditPage?.items ?? []} />
-            {auditPage ? (
-              <div className="mt-4">
-                <Pagination currentPage={auditPage.page} totalPages={auditPage.pageCount} totalItems={auditPage.total} basePath="/settings" pageKey="auditPage" label="Audit log pages" />
+          {canReadAudit && auditPage ? (
+            <section id="activity" aria-labelledby="activity-heading" className={`${appCard} scroll-mt-24`}>
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <h2 id="activity-heading" className={appSectionTitle}>Activity log</h2>
+                  <p className={`${appSubtitle} mt-1`}>Who changed what, newest first. {auditPage.total.toLocaleString()} entries in total.</p>
+                </div>
+                <SettingsRefreshButton />
               </div>
-            ) : null}
-          </div>
-        </section>
-      ) : null}
+              <div className="mt-5">
+                <AuditLogPanel logs={auditPage.items} settings={settings} />
+                {auditPage.pageCount > 1 ? (
+                  <div className="mt-4">
+                    <Pagination currentPage={auditPage.page} totalPages={auditPage.pageCount} totalItems={auditPage.total} basePath="/settings" pageKey="auditPage" hash="activity" label="Activity log pages" />
+                  </div>
+                ) : null}
+              </div>
+            </section>
+          ) : null}
+        </div>
+      </div>
     </AppShell>
   );
 }

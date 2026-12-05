@@ -13,6 +13,8 @@ interface PaginationProps {
   pageKey?: string;
   totalItems?: number;
   label?: string;
+  /** Section to scroll to after navigating, without the "#". */
+  hash?: string;
 }
 
 function pageWindow(current: number, total: number): Array<number | "gap"> {
@@ -28,12 +30,12 @@ function pageWindow(current: number, total: number): Array<number | "gap"> {
 
 const itemClass = "inline-flex h-10 min-w-10 items-center justify-center rounded-xl px-3 text-sm font-medium transition";
 
-export default function Pagination({ currentPage, totalPages, basePath, params, pageKey = "page", totalItems, label = "Pagination" }: PaginationProps) {
+export default function Pagination({ currentPage, totalPages, basePath, params, pageKey = "page", totalItems, label = "Pagination", hash }: PaginationProps) {
   if (totalPages <= 1) return null;
 
   const [path, legacyQuery] = basePath.split("?");
   const keep = { ...Object.fromEntries(new URLSearchParams(legacyQuery ?? "")), ...params };
-  const href = (page: number) => pageHref(path, keep, page, pageKey);
+  const href = (page: number) => `${pageHref(path, keep, page, pageKey)}${hash ? `#${hash}` : ""}`;
   const page = Math.min(Math.max(currentPage, 1), totalPages);
 
   return (

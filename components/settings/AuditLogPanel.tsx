@@ -1,117 +1,173 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import { Search } from "lucide-react";
+import { Fragment, useMemo, useState } from "react";
+import { ChevronDown, Search } from "lucide-react";
 import type { ActivityLogDTO } from "@/services/audit";
-import { appBtnSecondary, appCardInner, appInput } from "@/lib/appStyles";
-import CollapsibleFilterPanel from "@/components/ui/CollapsibleFilterPanel";
+import { appBtnGhost, appInput, appTable, appTableWrap, appTd, appTh } from "@/lib/appStyles";
+import { formatDateTime } from "@/lib/branding";
+import StatusBadge, { humanizeStatus } from "@/components/ui/StatusBadge";
+import EmptyState from "@/components/ui/EmptyState";
+import type { SettingsDTO } from "@/types/settings";
 
-export default function AuditLogPanel({ logs }: { logs: ActivityLogDTO[] }) {
+const levelTone = { INFO: "neutral", WARNING: "warning", ERROR: "danger" } as const;
+
+function formatValue(value: unknown): string {
+  if (value === null || value === undefined || value === "") return "—";
+  if (Array.isArray(value)) return value.map(formatValue).join(", ");
+  if (typeof value === "object") return JSON.stringify(value);
+  return String(value);
+}
+
+function DetailList({ details }: { details: Record<string, unknown> }) {
+  const entries = Object.entries(details ?? {});
+  if (entries.length === 0) return <p className="text-xs text-slate-500 dark:text-slate-400">No additional details.</p>;
+  return (
+    <dl className="grid gap-x-6 gap-y-2 text-xs sm:grid-cols-2">
+      {entries.map(([key, value]) => (
+        <div key={key} className="min-w-0">
+          <dt className="font-medium text-slate-500 dark:text-slate-400">{humanizeStatus(key.replace(/([a-z])([A-Z])/g, "$1_$2"))}</dt>
+          <dd className="mt-0.5 break-words font-mono text-slate-800 dark:text-slate-200">{formatValue(value)}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+export default function AuditLogPanel({ logs, settings }: { logs: ActivityLogDTO[]; settings: SettingsDTO }) {
   const [query, setQuery] = useState("");
   const [user, setUser] = useState("all");
   const [action, setAction] = useState("all");
-  const [from, setFrom] = useState("");
-  const [to, setTo] = useState("");
-  const [page, setPage] = useState(1);
   const [expanded, setExpanded] = useState<string | null>(null);
-  const pageSize = 8;
 
   const users = useMemo(() => Array.from(new Set(logs.map((log) => log.userName ?? "System"))).sort(), [logs]);
   const actions = useMemo(() => Array.from(new Set(logs.map((log) => log.action))).sort(), [logs]);
 
   const filtered = useMemo(() => {
     const needle = query.trim().toLowerCase();
-    return logs.filter((log) => {
-      const created = log.createdAt.slice(0, 10);
-      return (
-        (!needle || [log.action, log.entity, log.userName ?? "System", JSON.stringify(log.details)].some((value) => value.toLowerCase().includes(needle))) &&
-        (user === "all" || (log.userName ?? "System") === user) &&
-        (action === "all" || log.action === action) &&
-        (!from || created >= from) &&
-        (!to || created <= to)
-      );
-    });
-  }, [action, from, logs, query, to, user]);
+    return logs.filter((log) =>
+      (!needle || [log.action, log.entity, log.userName ?? "System", JSON.stringify(log.details)].some((value) => value.toLowerCase().includes(needle))) &&
+      (user === "all" || (log.userName ?? "System") === user) &&
+      (action === "all" || log.action === action),
+    );
+  }, [action, logs, query, user]);
 
-  const totalPages = Math.max(Math.ceil(filtered.length / pageSize), 1);
-  const currentPage = Math.min(page, totalPages);
-  const visibleLogs = filtered.slice((currentPage - 1) * pageSize, currentPage * pageSize);
+  const filtering = Boolean(query.trim()) || user !== "all" || action !== "all";
+
+  if (logs.length === 0) {
+    return <EmptyState title="No activity yet" description="Changes to bookings, stock, money and settings will be listed here." compact />;
+  }
 
   return (
     <div className="space-y-4">
-      <div className="sticky top-4 z-20 flex items-center gap-2 rounded-2xl border border-zinc-200/80 bg-white/95 p-3 shadow-sm backdrop-blur-xl dark:border-zinc-800/80 dark:bg-zinc-950/90">
-        <div className="relative flex-1">
-          <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-500" />
-          <input value={query} onChange={(event) => { setQuery(event.target.value); setPage(1); }} className={`${appInput} pl-10`} placeholder="Search audit log" />
+      <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_180px_200px]">
+        <div className="relative">
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" aria-hidden />
+          <input type="search" value={query} onChange={(event) => setQuery(event.target.value)} className={`${appInput} pl-9`} placeholder="Search this page" aria-label="Search activity on this page" />
         </div>
-        <CollapsibleFilterPanel title="Advanced filters" description="Filter by activity user, action, and date" activeCount={[user !== "all", action !== "all", from, to].filter(Boolean).length} storageKey="partrix-audit-filters-open">
-          <div className="grid gap-2.5 sm:grid-cols-2">
-            <select value={user} onChange={(event) => { setUser(event.target.value); setPage(1); }} className={appInput}>
-              <option value="all">All users</option>
-              {users.map((item) => <option key={item} value={item}>{item}</option>)}
-            </select>
-            <select value={action} onChange={(event) => { setAction(event.target.value); setPage(1); }} className={appInput}>
-              <option value="all">All actions</option>
-              {actions.map((item) => <option key={item} value={item}>{item}</option>)}
-            </select>
-            <input aria-label="Filter audit log from date" placeholder="From" type="date" value={from} onChange={(event) => { setFrom(event.target.value); setPage(1); }} className={appInput} />
-            <input aria-label="Filter audit log to date" placeholder="To" type="date" value={to} onChange={(event) => { setTo(event.target.value); setPage(1); }} className={appInput} />
-          </div>
-        </CollapsibleFilterPanel>
+        <select value={user} onChange={(event) => setUser(event.target.value)} className={appInput} aria-label="Filter by person">
+          <option value="all">Everyone</option>
+          {users.map((item) => <option key={item} value={item}>{item}</option>)}
+        </select>
+        <select value={action} onChange={(event) => setAction(event.target.value)} className={appInput} aria-label="Filter by action">
+          <option value="all">All actions</option>
+          {actions.map((item) => <option key={item} value={item}>{item}</option>)}
+        </select>
       </div>
 
-      {visibleLogs.length === 0 ? (
-        <p className="rounded-xl border border-dashed border-slate-200 p-4 text-sm text-slate-500 dark:border-white/10 dark:text-slate-400">No audit entries match these filters.</p>
+      {filtering ? (
+        <p className="text-xs text-slate-500 dark:text-slate-400">
+          Showing {filtered.length} of {logs.length} entries on this page.{" "}
+          <button type="button" onClick={() => { setQuery(""); setUser("all"); setAction("all"); }} className="font-medium text-cyan-700 hover:underline dark:text-cyan-300">
+            Clear filters
+          </button>
+        </p>
+      ) : null}
+
+      {filtered.length === 0 ? (
+        <EmptyState title="No matching activity" description="Try another search or clear the filters." compact />
       ) : (
-        <div className="space-y-3">
-          {visibleLogs.map((log) => {
-            const isExpanded = expanded === log.id;
-            return (
-              <button
-                key={log.id}
-                type="button"
-                onClick={() => setExpanded(isExpanded ? null : log.id)}
-                className={`${appCardInner} w-full space-y-2 text-left transition hover:border-cyan-200/30`}
-              >
-                <div className="flex items-center justify-between gap-3">
-                  <div>
-                    <p className="text-sm font-semibold text-slate-900 dark:text-white">{log.action}</p>
-                    <p className="text-xs uppercase tracking-wider text-zinc-500">{log.entity}</p>
-                  </div>
-                  <span className="text-[11px] font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400">{log.level}</span>
+        <>
+        {/* Phones: stacked list */}
+        <ul className="divide-y divide-slate-100 sm:hidden dark:divide-white/5">
+          {filtered.map((log) => (
+            <li key={log.id}>
+              <details className="group py-3">
+                <summary className="flex cursor-pointer list-none items-start justify-between gap-3 [&::-webkit-details-marker]:hidden">
+                  <span className="min-w-0">
+                    <span className="flex flex-wrap items-center gap-2 text-sm font-medium text-slate-900 dark:text-white">
+                      {log.action}
+                      {log.level !== "INFO" ? <StatusBadge status={log.level} label={humanizeStatus(log.level)} tone={levelTone[log.level]} size="sm" /> : null}
+                    </span>
+                    <span className="mt-0.5 block text-xs text-slate-500 dark:text-slate-400">
+                      {log.userName ?? "System"} · {log.entity} · <span className="tabular-nums">{formatDateTime(log.createdAt, settings)}</span>
+                    </span>
+                  </span>
+                  <ChevronDown className="mt-0.5 h-4 w-4 shrink-0 text-slate-400 transition-transform group-open:rotate-180 motion-reduce:transition-none" aria-hidden />
+                </summary>
+                <div className="mt-3 rounded-xl bg-slate-50 p-3 dark:bg-white/[0.04]">
+                  <DetailList details={log.details} />
                 </div>
-                <div className="grid gap-1 text-xs text-slate-500 dark:text-slate-400 sm:grid-cols-2">
-                  <div>{log.userName ?? "System"}</div>
-                  <div>{new Date(log.createdAt).toLocaleString()}</div>
-                </div>
-                <div className={`grid transition-all duration-300 ${isExpanded ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"}`}>
-                  <div className="overflow-hidden">
-                    {log.details && Object.keys(log.details).length > 0 ? (
-                      <pre className="mt-2 overflow-x-auto rounded-xl bg-slate-100 p-3 text-xs text-slate-700 dark:bg-slate-950/70 dark:text-slate-300">
-                        {JSON.stringify(log.details, null, 2)}
-                      </pre>
-                    ) : (
-                      <p className="mt-2 text-xs text-zinc-500">No additional details.</p>
-                    )}
-                  </div>
-                </div>
-              </button>
-            );
-          })}
-        </div>
-      )}
+              </details>
+            </li>
+          ))}
+        </ul>
 
-      <div className="flex items-center justify-between gap-3">
-        <p className="text-xs text-zinc-500">Page {currentPage} of {totalPages}</p>
-        <div className="flex gap-2">
-          <button type="button" disabled={currentPage <= 1} onClick={() => setPage((value) => Math.max(value - 1, 1))} className={`${appBtnSecondary} h-10 px-3 text-xs`}>
-            Previous
-          </button>
-          <button type="button" disabled={currentPage >= totalPages} onClick={() => setPage((value) => Math.min(value + 1, totalPages))} className={`${appBtnSecondary} h-10 px-3 text-xs`}>
-            Next
-          </button>
+        <div className={`${appTableWrap} hidden sm:block`}>
+          <table className={`${appTable} !min-w-[600px]`}>
+            <thead>
+              <tr className="border-b border-slate-200 dark:border-white/10">
+                <th className={`${appTh} w-40`}>When</th>
+                <th className={appTh}>Who</th>
+                <th className={appTh}>What</th>
+                <th className={appTh}>Record</th>
+                <th className={`${appTh} w-10`}><span className="sr-only">Details</span></th>
+              </tr>
+            </thead>
+            <tbody>
+              {filtered.map((log) => {
+                const isOpen = expanded === log.id;
+                return (
+                  <Fragment key={log.id}>
+                    <tr
+                      className={`border-b border-slate-100 transition-colors dark:border-white/5 ${isOpen ? "bg-slate-50 dark:bg-white/[0.03]" : "hover:bg-slate-50 dark:hover:bg-white/[0.03]"}`}
+                    >
+                      <td className={`${appTd} whitespace-nowrap text-xs tabular-nums text-slate-500 dark:text-slate-400`}>{formatDateTime(log.createdAt, settings)}</td>
+                      <td className={`${appTd} whitespace-nowrap`}>{log.userName ?? "System"}</td>
+                      <td className={appTd}>
+                        <span className="flex flex-wrap items-center gap-2 font-medium text-slate-900 dark:text-white">
+                          {log.action}
+                          {log.level !== "INFO" ? <StatusBadge status={log.level} label={humanizeStatus(log.level)} tone={levelTone[log.level]} size="sm" /> : null}
+                        </span>
+                      </td>
+                      <td className={`${appTd} text-xs text-slate-500 dark:text-slate-400`}>{log.entity}</td>
+                      <td className={`${appTd} py-1.5`}>
+                        <button
+                          type="button"
+                          onClick={() => setExpanded(isOpen ? null : log.id)}
+                          className={`${appBtnGhost} min-h-9 px-2 sm:min-h-9`}
+                          aria-expanded={isOpen}
+                          aria-controls={`log-${log.id}`}
+                          aria-label={isOpen ? "Hide details" : "Show details"}
+                        >
+                          <ChevronDown className={`h-4 w-4 transition-transform motion-reduce:transition-none ${isOpen ? "rotate-180" : ""}`} aria-hidden />
+                        </button>
+                      </td>
+                    </tr>
+                    {isOpen ? (
+                      <tr id={`log-${log.id}`} className="border-b border-slate-100 bg-slate-50 dark:border-white/5 dark:bg-white/[0.03]">
+                        <td colSpan={5} className="px-3 pb-4 pt-1">
+                          <DetailList details={log.details} />
+                        </td>
+                      </tr>
+                    ) : null}
+                  </Fragment>
+                );
+              })}
+            </tbody>
+          </table>
         </div>
-      </div>
+        </>
+      )}
     </div>
   );
 }

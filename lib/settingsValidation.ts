@@ -85,8 +85,9 @@ export const settingsSchema = z.object({
       symbol: z.string().trim().min(1),
       symbolPosition: z.enum(["before", "after"]),
       decimalPlaces: z.number().int().min(0).max(6),
-      decimalSeparator: z.string().trim().min(1),
-      thousandsSeparator: z.string().trim().min(1),
+      // Not trimmed: a space is a valid thousands separator (e.g. 1 234,56).
+      decimalSeparator: z.string().min(1, "Choose a decimal separator.").max(3),
+      thousandsSeparator: z.string().min(1, "Choose a thousands separator.").max(3),
       locale: z.string().trim().min(1),
     }),
     timeZone: z.string().trim().min(1),
