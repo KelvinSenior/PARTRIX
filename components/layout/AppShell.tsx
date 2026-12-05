@@ -3,7 +3,6 @@ import type { SessionUser } from "@/types/auth";
 import Sidebar from "@/components/dashboard/Sidebar";
 import BottomNav from "@/components/dashboard/BottomNav";
 import TopNav from "@/components/dashboard/TopNav";
-import FloatingActionButton from "@/components/layout/FloatingActionButton";
 import { appShell } from "@/lib/appStyles";
 import { getLogoSrc } from "@/lib/branding";
 import { getOrganizationSettings } from "@/services/settings";
@@ -11,10 +10,6 @@ import { getOrganizationSettings } from "@/services/settings";
 type AppShellProps = {
   user: SessionUser;
   children: ReactNode;
-  showFab?: boolean;
-  fabHref?: string;
-  fabLabel?: string;
-  fabAction?: "add-inventory";
 };
 
 /** Workspace name and logo for the shell. Settings are memoised per request, so this is free on most pages. */
@@ -27,14 +22,7 @@ async function getWorkspaceIdentity() {
   }
 }
 
-export default async function AppShell({
-  user,
-  children,
-  showFab = false,
-  fabHref,
-  fabLabel,
-  fabAction,
-}: AppShellProps) {
+export default async function AppShell({ user, children }: AppShellProps) {
   const { businessName, logoSrc } = await getWorkspaceIdentity();
 
   return (
@@ -50,7 +38,6 @@ export default async function AppShell({
           {children}
         </main>
       </div>
-      {showFab ? <FloatingActionButton href={fabHref} label={fabLabel} action={fabAction} /> : null}
       <BottomNav role={user.role} />
     </div>
   );

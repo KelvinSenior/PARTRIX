@@ -55,7 +55,7 @@ export default function LoginForm({ initialError, notice }: { initialError?: str
           <input
             type="checkbox"
             name="remember"
-            className="h-4 w-4 rounded border-cyan-200/40 bg-slate-900 text-cyan-300 focus:ring-cyan-300/60"
+            className="h-4 w-4 rounded border-slate-300 accent-cyan-600"
           />
           Remember me
         </label>

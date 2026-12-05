@@ -15,7 +15,7 @@ export default async function NewBookingPage() {
   const settings = await getOrganizationSettings();
 
   return (
-    <AppShell user={user} showFab={false}>
+    <AppShell user={user}>
       <PageHeader
         back={{ href: "/bookings", label: "Bookings" }}
         title="New booking"

@@ -12,11 +12,10 @@ export default async function NotificationsPage() {
   }
 
   return (
-    <AppShell user={user} showFab={false}>
+    <AppShell user={user}>
       <PageHeader
-        eyebrow="Notification center"
         title="Notifications"
-        description="Review real workspace events, act on unread alerts, and keep your operations queue tidy."
+        description="Bookings, payments, stock and team events in your workspace. Open one to jump straight to it."
       />
       <NotificationCenter />
     </AppShell>

@@ -17,12 +17,12 @@ export default async function LoginPage({
       cardSubtitle="Continue to your operational dashboard."
       footer={
         <div className="space-y-3">
-          <div className="flex items-center gap-3 text-zinc-400">
-            <span className="h-px flex-1 bg-zinc-700/80" />
-            <span className="text-xs uppercase tracking-wider">New to Partrix</span>
-            <span className="h-px flex-1 bg-zinc-700/80" />
+          <div className="flex items-center gap-3 text-slate-400 dark:text-slate-500">
+            <span className="h-px flex-1 bg-slate-200 dark:bg-white/10" />
+            <span className="text-xs font-medium">New to Partrix?</span>
+            <span className="h-px flex-1 bg-slate-200 dark:bg-white/10" />
           </div>
-          <Link href="/signup" className="inline-flex w-full justify-center rounded-xl border border-cyan-200/20 bg-white/5 px-4 py-3 font-medium text-cyan-100 transition hover:bg-white/10">
+          <Link href="/signup" className="inline-flex w-full justify-center rounded-xl border border-slate-300 bg-white px-4 py-3 font-medium text-slate-800 transition hover:bg-slate-50 dark:border-white/15 dark:bg-white/5 dark:text-white dark:hover:bg-white/10">
             Create account
           </Link>
         </div>

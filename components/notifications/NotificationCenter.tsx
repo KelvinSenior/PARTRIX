@@ -4,8 +4,9 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Bell, CheckCheck, Search, Trash2 } from "lucide-react";
 import type { NotificationDTO } from "@/types/notification";
-import { appBtnPrimary, appBtnSecondary, appInput } from "@/lib/appStyles";
+import { appBtnGhost, appBtnPrimary, appBtnSecondary, appInput } from "@/lib/appStyles";
 import CollapsibleFilterPanel from "@/components/ui/CollapsibleFilterPanel";
+import { humanizeStatus } from "@/components/ui/StatusBadge";
 
 const types = ["all", "BOOKING", "PAYMENT", "INVENTORY", "INVOICE", "ORGANIZATION", "SYSTEM"];
 
@@ -112,25 +113,27 @@ export default function NotificationCenter() {
 
   return (
     <div className="space-y-4">
-      <section className="sticky top-4 z-20 rounded-2xl border border-slate-200 bg-white/95 p-4 shadow-sm backdrop-blur-xl dark:border-cyan-200/10 dark:bg-[#050816]/90">
+      <section className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-white/10 dark:bg-slate-900/70">
         <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_auto_auto_auto]">
           <div className="flex items-center gap-2">
             <div className="relative flex-1">
-              <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-500" />
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" aria-hidden />
               <input
                 value={query}
                 onChange={(event) => {
                   setQuery(event.target.value);
                   setPage(1);
                 }}
-                className={`${appInput} pl-10`}
+                className={`${appInput} pl-9`}
+                type="search"
+                aria-label="Search notifications"
                 placeholder="Search notifications"
               />
             </div>
             <CollapsibleFilterPanel title="Advanced filters" description="Refine notifications by type, status, and date" activeCount={[type !== "all", status !== "all", from, to].filter(Boolean).length} storageKey="partrix-notifications-filters-open">
               <div className="grid gap-2.5 md:grid-cols-2 xl:grid-cols-5">
                 <select value={type} onChange={(event) => { setType(event.target.value); setPage(1); }} className={appInput}>
-                  {types.map((item) => <option key={item} value={item}>{item === "all" ? "All types" : item}</option>)}
+                  {types.map((item) => <option key={item} value={item}>{item === "all" ? "All types" : humanizeStatus(item)}</option>)}
                 </select>
                 <select value={status} onChange={(event) => { setStatus(event.target.value); setPage(1); }} className={appInput}>
                   <option value="all">All statuses</option>
@@ -159,7 +162,7 @@ export default function NotificationCenter() {
 
       </section>
 
-      <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-cyan-200/10 dark:bg-white/4.5">
+      <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white dark:border-white/10 dark:bg-slate-900/70">
         <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4 dark:border-white/10">
           <div>
             <p className="text-sm font-semibold text-slate-900 dark:text-white">{total} notifications</p>
@@ -169,9 +172,10 @@ export default function NotificationCenter() {
         </div>
 
         {notifications.length === 0 ? (
-          <div className="p-10 text-center text-sm text-slate-500 dark:text-zinc-400">
-            <Bell className="mx-auto mb-3 h-8 w-8 text-cyan-500" />
-            No notifications match these filters.
+          <div className="p-10 text-center">
+            <Bell className="mx-auto mb-3 h-8 w-8 text-slate-300 dark:text-slate-600" aria-hidden />
+            <p className="text-sm font-medium text-slate-700 dark:text-slate-200">You&apos;re all caught up</p>
+            <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">No notifications match these filters.</p>
           </div>
         ) : (
           <div className="divide-y divide-slate-200 dark:divide-white/10">
@@ -181,8 +185,8 @@ export default function NotificationCenter() {
                   <div className="flex flex-wrap items-center gap-2">
                     {!notification.readAt ? <span className="h-2 w-2 rounded-full bg-cyan-500" /> : null}
                     <p className="font-semibold text-slate-900 dark:text-white">{notification.title}</p>
-                    <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-600 dark:bg-white/10 dark:text-zinc-300">
-                      {notification.type}
+                    <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-600 dark:bg-white/10 dark:text-slate-300">
+                      {humanizeStatus(notification.type)}
                     </span>
                   </div>
                   <p className="mt-1 text-sm text-slate-600 dark:text-zinc-400">{notification.message}</p>
@@ -190,13 +194,12 @@ export default function NotificationCenter() {
                 </Link>
                 <div className="flex items-center gap-2 lg:justify-end">
                   {!notification.readAt ? (
-                    <button type="button" onClick={() => markRead(notification.id)} className={`${appBtnSecondary} h-10 px-3 text-xs`}>
-                      Read
+                    <button type="button" onClick={() => markRead(notification.id)} className={`${appBtnGhost} !min-h-9 px-3 text-xs`}>
+                      Mark read
                     </button>
                   ) : null}
-                  <button type="button" onClick={() => remove(notification.id)} className="inline-flex h-10 items-center gap-2 rounded-xl border border-rose-300/30 px-3 text-xs font-semibold text-rose-600 hover:bg-rose-50 dark:text-rose-200 dark:hover:bg-rose-500/10">
-                    <Trash2 className="h-3.5 w-3.5" />
-                    Delete
+                  <button type="button" onClick={() => remove(notification.id)} aria-label={`Delete notification: ${notification.title}`} className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-slate-400 transition hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-500/10 dark:hover:text-rose-300">
+                    <Trash2 className="h-4 w-4" aria-hidden />
                   </button>
                 </div>
               </div>

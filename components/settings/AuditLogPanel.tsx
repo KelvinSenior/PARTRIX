@@ -61,7 +61,7 @@ export default function AuditLogPanel({ logs }: { logs: ActivityLogDTO[] }) {
       </div>
 
       {visibleLogs.length === 0 ? (
-        <p className="rounded-2xl border border-white/10 p-4 text-sm text-zinc-500">No audit entries match these filters.</p>
+        <p className="rounded-xl border border-dashed border-slate-200 p-4 text-sm text-slate-500 dark:border-white/10 dark:text-slate-400">No audit entries match these filters.</p>
       ) : (
         <div className="space-y-3">
           {visibleLogs.map((log) => {
@@ -78,16 +78,16 @@ export default function AuditLogPanel({ logs }: { logs: ActivityLogDTO[] }) {
                     <p className="text-sm font-semibold text-slate-900 dark:text-white">{log.action}</p>
                     <p className="text-xs uppercase tracking-wider text-zinc-500">{log.entity}</p>
                   </div>
-                  <span className="text-[11px] uppercase tracking-wider text-zinc-400">{log.level}</span>
+                  <span className="text-[11px] font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400">{log.level}</span>
                 </div>
-                <div className="grid gap-1 text-xs text-zinc-400 sm:grid-cols-2">
+                <div className="grid gap-1 text-xs text-slate-500 dark:text-slate-400 sm:grid-cols-2">
                   <div>{log.userName ?? "System"}</div>
                   <div>{new Date(log.createdAt).toLocaleString()}</div>
                 </div>
                 <div className={`grid transition-all duration-300 ${isExpanded ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"}`}>
                   <div className="overflow-hidden">
                     {log.details && Object.keys(log.details).length > 0 ? (
-                      <pre className="mt-2 overflow-x-auto rounded-xl bg-slate-950/70 p-3 text-xs text-zinc-300">
+                      <pre className="mt-2 overflow-x-auto rounded-xl bg-slate-100 p-3 text-xs text-slate-700 dark:bg-slate-950/70 dark:text-slate-300">
                         {JSON.stringify(log.details, null, 2)}
                       </pre>
                     ) : (

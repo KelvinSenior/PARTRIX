@@ -14,11 +14,11 @@ export default async function SignupPage({
       title="Welcome to Partrix"
       subtitle="The Operating System for Rental Businesses"
       cardTitle="Create your workspace"
-      cardSubtitle="Complete the steps to launch your premium rental operations workspace."
+      cardSubtitle="Four quick steps to set up your rental business workspace."
       footer={
-        <p className="text-zinc-300">
+        <p className="text-slate-600 dark:text-slate-300">
           Already registered?{" "}
-          <Link href="/login" className="font-semibold text-cyan-100 transition hover:text-cyan-200">
+          <Link href="/login" className="font-semibold text-cyan-700 transition hover:text-cyan-900 dark:text-cyan-300 dark:hover:text-cyan-200">
             Sign in
           </Link>
           .

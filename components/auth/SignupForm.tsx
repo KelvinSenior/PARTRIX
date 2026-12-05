@@ -66,11 +66,11 @@ export default function SignupForm({ initialError, invitationToken }: { initialE
       className="space-y-5"
     >
       <div className="space-y-2">
-        <div className="flex items-center justify-between text-xs uppercase tracking-[0.22em] text-zinc-400">
+        <div className="flex items-center justify-between text-xs font-medium text-slate-500 dark:text-slate-400">
           <span>Step {step} of 4</span>
           <span>{Math.round(progress)}%</span>
         </div>
-        <div className="h-2 rounded-full bg-slate-900/80">
+        <div className="h-2 overflow-hidden rounded-full bg-slate-200 dark:bg-white/10">
           <div
             className="h-full rounded-full bg-gradient-to-r from-cyan-300 via-sky-400 to-blue-500 transition-[width] duration-300 ease-out"
             style={{ width: `${progress}%` }}
@@ -79,7 +79,7 @@ export default function SignupForm({ initialError, invitationToken }: { initialE
       </div>
 
       {error ? (
-        <p className="rounded-xl border border-rose-300/35 bg-rose-500/10 px-4 py-3 text-sm text-rose-200">
+        <p role="alert" className="rounded-xl border border-rose-300/50 bg-rose-50 px-4 py-3 text-sm text-rose-800 dark:border-rose-400/30 dark:bg-rose-500/10 dark:text-rose-200">
           {error}
         </p>
       ) : null}

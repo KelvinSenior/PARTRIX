@@ -5,6 +5,7 @@ import Image from "next/image";
 import { Upload, X, Image as ImageIcon, Loader2 } from "lucide-react";
 import { currencyOptions, dateFormatOptions, defaultCurrencyConfig, getLogoSrc, timeZoneOptions } from "@/lib/branding";
 import type { SettingsDTO } from "@/types/settings";
+import { appBtnPrimary } from "@/lib/appStyles";
 
 const inputClass = "w-full rounded-2xl border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900 outline-none transition focus:border-cyan-500 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100";
 
@@ -99,7 +100,7 @@ export default function BusinessIdentityForm({
           <h3 className="text-base font-semibold text-slate-900 dark:text-white">Business identity</h3>
           <p className="mt-1 text-sm text-slate-500 dark:text-zinc-400">Customize how your business appears in invoices, reports, and customer-facing documents.</p>
         </div>
-        <button type="button" onClick={onSave} disabled={saving} className="rounded-2xl bg-cyan-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-cyan-500 disabled:cursor-not-allowed disabled:opacity-60">
+        <button type="button" onClick={onSave} disabled={saving} className={appBtnPrimary}>
           {saving ? "Saving..." : "Save changes"}
         </button>
       </div>

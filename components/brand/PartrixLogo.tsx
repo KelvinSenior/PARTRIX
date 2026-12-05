@@ -18,7 +18,7 @@ export default function PartrixLogo({
   return (
     <div className={`inline-flex items-center gap-3 ${className}`}>
       <span
-        className="relative inline-flex shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-cyan-200/20 bg-[#050816] shadow-[0_8px_24px_rgba(34,211,238,0.22)]"
+        className="relative inline-flex shrink-0 items-center justify-center overflow-hidden rounded-xl border border-cyan-200/20 bg-[#050816] shadow-sm"
         style={{ width: size, height: size }}
       >
         <Image

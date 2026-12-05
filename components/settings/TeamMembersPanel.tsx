@@ -1,5 +1,6 @@
 "use client";
 
+import { useConfirm } from "@/components/ui/ConfirmDialog";
 import { useEffect, useState, type FormEvent } from "react";
 import { Check, Copy } from "lucide-react";
 import { appBtnPrimary, appBtnSecondary, appCardInner, appInput } from "@/lib/appStyles";
@@ -26,6 +27,7 @@ type TeamInvitation = {
 };
 
 export default function TeamMembersPanel({ canManageMembers }: { canManageMembers: boolean }) {
+  const confirmDialog = useConfirm();
   const [members, setMembers] = useState<TeamMember[]>([]);
   const [invitations, setInvitations] = useState<TeamInvitation[]>([]);
   const [inviteEmail, setInviteEmail] = useState("");
@@ -159,7 +161,7 @@ export default function TeamMembersPanel({ canManageMembers }: { canManageMember
 
   async function removeMember(memberId: string) {
     const member = members.find((current) => current.id === memberId);
-    if (!window.confirm(`Remove ${member?.name || member?.email || "this member"} from the workspace?`)) return;
+    if (!(await confirmDialog({ title: `Remove ${member?.name || member?.email || "this member"}?`, description: "They lose access to this workspace immediately.", confirmLabel: "Remove member", tone: "danger" }))) return;
 
     setError(null);
     setNotice(null);
@@ -215,7 +217,7 @@ export default function TeamMembersPanel({ canManageMembers }: { canManageMember
 
   async function revokeInvitation(invitationId: string) {
     const invitation = invitations.find((current) => current.id === invitationId);
-    if (!window.confirm(`Revoke the invitation for ${invitation?.email || "this teammate"}?`)) return;
+    if (!(await confirmDialog({ title: "Revoke this invitation?", description: `${invitation?.email || "This teammate"} will no longer be able to join with the link.`, confirmLabel: "Revoke invitation", tone: "danger" }))) return;
 
     setError(null);
     setNotice(null);
@@ -252,10 +254,8 @@ export default function TeamMembersPanel({ canManageMembers }: { canManageMember
       <div className={`${appCardInner}`}>
         <div className="flex items-center justify-between gap-3">
           <div>
-            <p className="text-xs font-medium uppercase tracking-wider text-cyan-700 dark:text-cyan-200/80">
-              Team access
-            </p>
-            <h3 className="mt-2 text-lg font-semibold text-slate-900 dark:text-white">Invite a teammate</h3>
+            <h3 className="text-sm font-semibold text-slate-900 dark:text-white">Invite a teammate</h3>
+            <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">They get a sign-up link that joins this workspace with the role you choose.</p>
           </div>
         </div>
 
@@ -342,7 +342,7 @@ export default function TeamMembersPanel({ canManageMembers }: { canManageMember
 
       <div className={`${appCardInner}`}>
         <div className="flex items-center justify-between gap-3">
-          <h3 className="text-lg font-semibold text-slate-900 dark:text-white">Current team</h3>
+          <h3 className="text-sm font-semibold text-slate-900 dark:text-white">Current team</h3>
           {!loading ? <span className="text-sm text-slate-500 dark:text-zinc-400">{members.length} {members.length === 1 ? "member" : "members"}</span> : null}
         </div>
 
@@ -358,7 +358,7 @@ export default function TeamMembersPanel({ canManageMembers }: { canManageMember
                 className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white/70 p-3 dark:border-white/10 dark:bg-slate-900/40 lg:flex-row lg:items-center lg:justify-between"
               >
                 <div className="min-w-0">
-                  <p className="font-medium text-slate-900 dark:text-white">{member.name || "Unnamed member"}</p>
+                  <p className="font-medium text-slate-900 dark:text-white">{member.name || "Unnamed member"} <span className="ml-1 text-xs font-normal text-slate-500 dark:text-slate-400">{member.role.charAt(0) + member.role.slice(1).toLowerCase()}</span></p>
                   <p className="text-sm text-slate-500 dark:text-zinc-400">{member.email}</p>
                   <p className="mt-1 text-xs text-slate-500 dark:text-zinc-500">
                     Joined {new Date(member.createdAt).toLocaleDateString()}
@@ -414,7 +414,7 @@ export default function TeamMembersPanel({ canManageMembers }: { canManageMember
 
       <div className={`${appCardInner}`}>
         <div className="flex items-center justify-between gap-3">
-          <h3 className="text-lg font-semibold text-slate-900 dark:text-white">Pending invites</h3>
+          <h3 className="text-sm font-semibold text-slate-900 dark:text-white">Pending invites</h3>
           {!loading ? <span className="text-sm text-slate-500 dark:text-zinc-400">{invitations.length} open</span> : null}
         </div>
 

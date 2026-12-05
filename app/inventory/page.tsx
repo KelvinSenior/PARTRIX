@@ -19,12 +19,7 @@ export default async function InventoryPage() {
   ]);
 
   return (
-    <AppShell
-      user={user}
-      fabHref="/inventory"
-      fabLabel="Add item"
-      fabAction="add-inventory"
-    >
+    <AppShell user={user}>
       <InventoryManager user={user} initialData={initialData} settings={settings} />
     </AppShell>
   );

@@ -3,6 +3,12 @@
 import React, { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Image from "next/image";
 import { formatAmount } from "@/lib/branding";
+import PageHeader from "@/components/layout/PageHeader";
+import StatusBadge from "@/components/ui/StatusBadge";
+import EmptyState from "@/components/ui/EmptyState";
+import { useConfirm } from "@/components/ui/ConfirmDialog";
+import { hasPermission } from "@/lib/rolePolicy";
+import { appAlertError, appBtnDanger, appBtnPrimary, appBtnSecondary, appInput, appTextarea } from "@/lib/appStyles";
 import { INVENTORY_ADD_EVENT } from "@/lib/appEvents";
 import {
   AlertTriangle,
@@ -107,14 +113,14 @@ const stockStateLabels = {
   retired: "Retired",
 };
 
-const stockStateStyles = {
-  available: "bg-emerald-100 text-emerald-800",
-  low_stock: "bg-amber-100 text-amber-800",
-  out_of_stock: "bg-rose-100 text-rose-800",
-  damaged: "bg-orange-100 text-orange-800",
-  maintenance: "bg-sky-100 text-sky-800",
-  retired: "bg-zinc-200 text-zinc-700",
-};
+const stockStateTones = {
+  available: "success",
+  low_stock: "warning",
+  out_of_stock: "danger",
+  damaged: "warning",
+  maintenance: "info",
+  retired: "neutral",
+} as const;
 
 function formatCurrency(value: number, settings?: SettingsDTO | null) {
   return formatAmount(value, settings);
@@ -224,6 +230,9 @@ export default function InventoryManager({
   const [saving, setSaving] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const currencySettings = settings ?? null;
+  const confirmDialog = useConfirm();
+  const canWrite = hasPermission(user.role, "inventory:write");
+  const canDelete = hasPermission(user.role, "inventory:delete");
 
   const queryString = useMemo(() => {
     const params = new URLSearchParams();
@@ -433,7 +442,12 @@ export default function InventoryManager({
   }
 
   async function handleDelete(item: InventoryItemDTO) {
-    const confirmed = window.confirm(`Delete ${item.name}?`);
+    const confirmed = await confirmDialog({
+      title: `Delete ${item.name}?`,
+      description: "Items with booking or damage history cannot be deleted; mark them as Retired instead.",
+      confirmLabel: "Delete item",
+      tone: "danger",
+    });
     if (!confirmed) {
       return;
     }
@@ -463,86 +477,43 @@ export default function InventoryManager({
 
   return (
     <div className="flex w-full flex-col gap-5">
-      <section className="flex flex-col gap-5 rounded-2xl border border-cyan-200/10 bg-white/[0.04] p-5 shadow-[0_8px_32px_rgba(2,6,23,0.35)] backdrop-blur-xl sm:rounded-2xl sm:p-6 lg:flex-row lg:items-end lg:justify-between">
-        <div>
-          <p className="text-xs font-semibold uppercase tracking-wider text-cyan-200/75">
-            Inventory
-          </p>
-          <h1 className="mt-3 text-3xl font-semibold text-slate-900 dark:text-white">
-            Stock control
-          </h1>
-          <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-600 dark:text-zinc-400">
-            Signed in as {user.name ?? user.email}. Track rental stock,
-            availability, pricing, images, and damage exposure from one place.
-          </p>
-        </div>
-        <button
-          type="button"
-          onClick={openCreateEditor}
-          data-testid="inventory-add-button"
-          className="inline-flex h-12 items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-cyan-400 via-sky-500 to-blue-600 px-4 text-sm font-semibold text-slate-950 transition hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-60"
-        >
-          <Plus className="h-4 w-4" />
-          Add item
-        </button>
-      </section>
+      <PageHeader
+        title="Inventory"
+        description="Everything you rent out, with stock levels, availability and pricing. Pick dates under Filters to see availability for a specific rental."
+        actions={canWrite ? (
+          <button type="button" onClick={openCreateEditor} data-testid="inventory-add-button" className={appBtnPrimary}>
+            <Plus className="h-4 w-4" aria-hidden />
+            Add item
+          </button>
+        ) : null}
+      />
 
-      <section className={`grid gap-4 md:grid-cols-2 ${filters.eventDate ? "xl:grid-cols-6" : "xl:grid-cols-5"}`}>
+      <section className={`grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 ${filters.eventDate ? "xl:grid-cols-6" : "xl:grid-cols-5"}`} aria-label="Stock summary">
         {[
-          {
-            label: "Items",
-            value: data.summary.totalItems,
-            icon: Package,
-          },
-          {
-            label: "Total owned",
-            value: data.summary.totalOwned,
-            icon: Boxes,
-          },
-          {
-            label: filters.eventDate ? "Available for period" : "Physically available",
-            value: data.summary.totalAvailable,
-            icon: CheckCircle2,
-          },
-          ...(filters.eventDate ? [{
-            label: "Committed for period",
-            value: data.summary.totalCommitted,
-            icon: Filter,
-          }] : []),
-          {
-            label: "Physically out",
-            value: data.summary.totalRented,
-            icon: Filter,
-          },
-          {
-            label: "Damaged",
-            value: data.summary.totalDamaged,
-            icon: AlertTriangle,
-          },
+          { label: "Items", value: data.summary.totalItems, icon: Package },
+          { label: "Units owned", value: data.summary.totalOwned, icon: Boxes },
+          { label: filters.eventDate ? "Free for period" : "Free now", value: data.summary.totalAvailable, icon: CheckCircle2 },
+          ...(filters.eventDate ? [{ label: "Booked for period", value: data.summary.totalCommitted, icon: Filter }] : []),
+          { label: "Out with customers", value: data.summary.totalRented, icon: Filter },
+          { label: "Damaged", value: data.summary.totalDamaged, icon: AlertTriangle },
         ].map((metric) => (
-          <div
-            key={metric.label}
-            className="rounded-2xl border border-cyan-200/10 bg-white/[0.04] p-5 backdrop-blur-xl"
-          >
-            <div className="flex items-center justify-between gap-3">
-              <p className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-zinc-500">
-                {metric.label}
-              </p>
-              <metric.icon className="h-4 w-4 text-slate-500 dark:text-zinc-500" />
+          <div key={metric.label} className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-white/10 dark:bg-slate-900/70">
+            <div className="flex items-center justify-between gap-2">
+              <p className="truncate text-xs font-medium text-slate-500 dark:text-slate-400">{metric.label}</p>
+              <metric.icon className="h-4 w-4 shrink-0 text-slate-400" aria-hidden />
             </div>
-            <p className="mt-4 text-3xl font-semibold text-slate-900 dark:text-zinc-50">
-              {metric.value}
-            </p>
+            <p className="mt-2 text-2xl font-semibold tabular-nums text-slate-900 dark:text-white">{metric.value.toLocaleString()}</p>
           </div>
         ))}
       </section>
 
-      <section className="rounded-2xl border border-cyan-200/10 bg-white/[0.04] p-4 backdrop-blur-xl sm:rounded-2xl sm:p-5">
+      <section className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-white/10 dark:bg-slate-900/70">
         <div className="flex items-center gap-2 sm:gap-3">
           <label className="relative block min-w-0 flex-1">
             <span className="sr-only">Search by name, SKU, or category</span>
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-400" />
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" aria-hidden />
             <input
+              type="search"
               value={filters.search}
               onChange={(event) =>
                 setFilters((current) => ({
@@ -550,8 +521,8 @@ export default function InventoryManager({
                   search: event.target.value,
                 }))
               }
-              placeholder="Search inventory"
-              className="h-11 w-full rounded-xl border border-zinc-200 bg-white pl-10 pr-3 text-sm text-slate-900 outline-none transition focus:border-zinc-500 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-100"
+              placeholder="Search by name, SKU or category"
+              className={`${appInput} pl-9`}
             />
           </label>
           <button
@@ -559,21 +530,21 @@ export default function InventoryManager({
             aria-expanded={filtersOpen}
             aria-controls="inventory-filter-panel"
             onClick={() => setFiltersOpen((open) => !open)}
-            className="inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-xl border border-cyan-200/20 bg-white/70 px-3 text-sm font-semibold text-slate-800 transition hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 sm:px-4 dark:border-cyan-200/15 dark:bg-zinc-900 dark:text-zinc-100 dark:hover:bg-zinc-800"
+            className={`${appBtnSecondary} shrink-0`}
           >
             <Filter className="h-4 w-4" aria-hidden />
-            Filters
-            <ChevronDown
-              className={`h-4 w-4 transition-transform ${filtersOpen ? "rotate-180" : ""}`}
-              aria-hidden
-            />
+            <span className="hidden sm:inline">Filters</span>
+            {filters.eventDate || filters.category !== "all" || filters.status !== "all" || filters.availability !== "all" ? (
+              <span className="h-2 w-2 rounded-full bg-cyan-500" aria-label="Filters active" />
+            ) : null}
+            <ChevronDown className={`h-4 w-4 transition-transform ${filtersOpen ? "rotate-180" : ""}`} aria-hidden />
           </button>
         </div>
 
         <div
           id="inventory-filter-panel"
           hidden={!filtersOpen}
-          className="mt-4 border-t border-cyan-200/10 pt-4"
+          className="mt-4 border-t border-slate-100 pt-4 dark:border-white/5"
         >
           <div className="grid gap-3 lg:grid-cols-[minmax(0,1.4fr)_220px_190px_170px]">
             <label>
@@ -586,7 +557,7 @@ export default function InventoryManager({
                     category: event.target.value,
                   }))
                 }
-                className="h-11 w-full rounded-lg border border-zinc-200 bg-white px-3 text-sm outline-none transition focus:border-zinc-500 dark:border-zinc-800 dark:bg-zinc-900"
+                className={appInput}
               >
                 <option value="all">All categories</option>
                 {data.categories.map((category) => (
@@ -607,7 +578,7 @@ export default function InventoryManager({
                     status: event.target.value as Filters["status"],
                   }))
                 }
-                className="h-11 w-full rounded-lg border border-zinc-200 bg-white px-3 text-sm outline-none transition focus:border-zinc-500 dark:border-zinc-800 dark:bg-zinc-900"
+                className={appInput}
               >
                 {statusOptions.map((option) => (
                   <option key={option.value} value={option.value}>
@@ -627,7 +598,7 @@ export default function InventoryManager({
                     sort: event.target.value as Filters["sort"],
                   }))
                 }
-                className="h-11 w-full rounded-lg border border-zinc-200 bg-white px-3 text-sm outline-none transition focus:border-zinc-500 dark:border-zinc-800 dark:bg-zinc-900"
+                className={appInput}
               >
                 <option value="newest">Newest</option>
                 <option value="name">Name</option>
@@ -644,7 +615,7 @@ export default function InventoryManager({
               ["returnDate", "Return date"],
             ] as const).map(([field, label]) => (
               <label key={field}>
-                <span className="mb-1 block text-xs font-medium text-zinc-500">{label}</span>
+                <span className="mb-1 block text-xs font-medium text-slate-500 dark:text-slate-400">{label}</span>
                 <input
                   type="date"
                   value={filters[field]}
@@ -653,12 +624,12 @@ export default function InventoryManager({
                   onChange={(event) =>
                     setFilters((current) => ({ ...current, [field]: event.target.value }))
                   }
-                  className="h-11 w-full rounded-lg border border-zinc-200 bg-white px-3 text-sm text-slate-900 outline-none transition focus:border-zinc-500 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-100"
+                  className={appInput}
                 />
               </label>
             ))}
           </div>
-          <p className="mt-2 text-xs text-zinc-500 dark:text-zinc-400">
+          <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">
             Leave dates blank to see physical stock. Select an event date to include overlapping bookings and delivery schedules.
           </p>
 
@@ -673,10 +644,11 @@ export default function InventoryManager({
                     availability: option.value,
                   }))
                 }
-                className={`h-9 rounded-lg px-3 text-sm font-medium transition ${
+                aria-pressed={filters.availability === option.value}
+                className={`rounded-full px-3 py-1.5 text-sm font-medium transition ${
                   filters.availability === option.value
-                    ? "bg-zinc-950 text-white dark:bg-white dark:text-zinc-950"
-                    : "bg-zinc-100 text-zinc-700 hover:bg-zinc-200 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800"
+                    ? "bg-slate-900 text-white dark:bg-white dark:text-slate-900"
+                    : "bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-white/5 dark:text-slate-300 dark:hover:bg-white/10"
                 }`}
               >
                 {option.label}
@@ -687,146 +659,103 @@ export default function InventoryManager({
       </section>
 
       {error ? (
-        <div className="rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm font-medium text-rose-700">
-          {error}
-        </div>
+        <div role="alert" className={appAlertError}>{error}</div>
       ) : null}
 
       <section className="min-h-[320px]">
         {loading ? (
-          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
             {Array.from({ length: 6 }).map((_, index) => (
               <div
                 key={index}
-                className="h-72 animate-pulse rounded-2xl border border-zinc-200 bg-zinc-100 dark:border-zinc-800 dark:bg-zinc-900"
+                className="h-80 animate-pulse rounded-2xl border border-slate-200 bg-slate-100 dark:border-white/10 dark:bg-white/5"
               />
             ))}
           </div>
         ) : data.items.length === 0 ? (
-          <div className="flex min-h-[320px] flex-col items-center justify-center rounded-2xl border border-dashed border-zinc-300 bg-white p-8 text-center dark:border-zinc-800 dark:bg-zinc-950">
-            <Package className="h-10 w-10 text-zinc-400" />
-            <h2 className="mt-4 text-xl font-semibold text-zinc-950 dark:text-zinc-50">
-              No inventory items found
-            </h2>
-            <p className="mt-2 max-w-md text-sm text-zinc-600 dark:text-zinc-400">
-              Add a rental item or adjust the current filters.
-            </p>
-            <button
-              type="button"
-              onClick={openCreateEditor}
-              className="mt-5 inline-flex h-10 items-center gap-2 rounded-lg bg-zinc-950 px-4 text-sm font-semibold text-white dark:bg-white dark:text-zinc-950"
-            >
-              <Plus className="h-4 w-4" />
-              Add item
-            </button>
-          </div>
+          <EmptyState
+            icon={Package}
+            title={filters.search || filters.category !== "all" || filters.status !== "all" || filters.availability !== "all" ? "No items match these filters" : "No inventory yet"}
+            description={canWrite ? "Add the items you rent out, with quantities and daily prices." : "Inventory items added by your team will appear here."}
+            action={canWrite ? (
+              <button type="button" onClick={openCreateEditor} className={appBtnPrimary}>
+                <Plus className="h-4 w-4" aria-hidden />
+                Add item
+              </button>
+            ) : undefined}
+          />
         ) : (
-          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
             {data.items.map((item) => (
               <article
                 key={item.id}
-                className="overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-sm dark:border-zinc-800 dark:bg-zinc-950"
+                className="flex flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)] dark:border-white/10 dark:bg-slate-900/70"
               >
-                <div className="aspect-[16/10] bg-zinc-100 dark:bg-zinc-900">
+                <div className="relative aspect-[16/10] bg-slate-100 dark:bg-white/5">
                   {item.imageUrl ? (
-                    <div className="relative h-full w-full">
-                      <Image src={item.imageUrl} alt={item.name} fill unoptimized sizes="(min-width: 1280px) 33vw, (min-width: 768px) 50vw, 100vw" className="object-cover" />
-                    </div>
+                    <Image src={item.imageUrl} alt={item.name} fill unoptimized sizes="(min-width: 1280px) 33vw, (min-width: 640px) 50vw, 100vw" className="object-cover" />
                   ) : (
                     <div className="flex h-full items-center justify-center">
-                      <ImageIcon className="h-10 w-10 text-zinc-400" />
+                      <ImageIcon className="h-10 w-10 text-slate-300 dark:text-slate-600" aria-hidden />
                     </div>
                   )}
+                  <span className="absolute left-3 top-3">
+                    <StatusBadge status={item.stockState} tone={stockStateTones[item.stockState]} label={stockStateLabels[item.stockState]} size="sm" className="bg-white/95 shadow-sm dark:bg-slate-900/90" />
+                  </span>
                 </div>
 
-                <div className="space-y-5 p-5">
-                  <div className="flex items-start justify-between gap-4">
-                    <div>
-                      <p className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-zinc-500">
-                        {item.sku}
-                      </p>
-                      <h2 className="mt-2 text-xl font-semibold text-slate-900 dark:text-zinc-50">
-                        {item.name}
-                      </h2>
-                      <p className="mt-1 text-sm text-slate-600 dark:text-zinc-400">
-                        {item.category ?? "Uncategorized"}
-                      </p>
-                    </div>
-                    <span
-                      className={`shrink-0 rounded-full px-3 py-1 text-xs font-semibold ${
-                        stockStateStyles[item.stockState]
-                      }`}
-                    >
-                      {stockStateLabels[item.stockState]}
-                    </span>
+                <div className="flex flex-1 flex-col gap-4 p-4">
+                  <div className="min-w-0">
+                    <h2 className="truncate text-base font-semibold text-slate-900 dark:text-white">{item.name}</h2>
+                    <p className="truncate text-xs text-slate-500 dark:text-slate-400">
+                      <span className="font-mono">{item.sku}</span> · {item.category ?? "Uncategorised"}
+                    </p>
                   </div>
 
-                  <div className="grid grid-cols-2 gap-2 text-center sm:grid-cols-3 lg:grid-cols-5">
+                  <dl className="grid grid-cols-3 divide-x divide-slate-100 rounded-xl bg-slate-50 py-2.5 text-center dark:divide-white/5 dark:bg-white/[0.03]">
                     {[
+                      [filters.eventDate ? "Free (period)" : "Free now", item.periodAvailableQuantity],
                       ["Owned", item.totalQuantity],
-                      [filters.eventDate ? "Available (period)" : "Physically available", item.periodAvailableQuantity],
-                      ...(filters.eventDate ? [["Committed (period)", item.periodCommittedQuantity]] : []),
-                      ["Rented (in progress)", item.rentedQuantity],
-                      ["Damaged", item.damagedQuantity],
+                      [filters.eventDate ? "Booked" : "Out", filters.eventDate ? item.periodCommittedQuantity : item.rentedQuantity],
                     ].map(([label, value]) => (
-                      <div
-                        key={label}
-                        className="rounded-xl bg-zinc-50 p-3 dark:bg-zinc-900"
-                      >
-                        <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-zinc-500">
-                          {label}
-                        </p>
-                        <p className="mt-2 text-lg font-semibold text-slate-900 dark:text-zinc-50">
-                          {value}
-                        </p>
+                      <div key={label as string} className="px-1">
+                        <dt className="text-[11px] font-medium text-slate-500 dark:text-slate-400">{label}</dt>
+                        <dd className="text-lg font-semibold tabular-nums text-slate-900 dark:text-white">{value}</dd>
                       </div>
                     ))}
+                  </dl>
+
+                  <div className="flex items-center justify-between gap-3 text-sm">
+                    <p>
+                      <span className="font-semibold tabular-nums text-slate-900 dark:text-white">{formatCurrency(item.rentalPrice, currencySettings)}</span>
+                      <span className="text-slate-500 dark:text-slate-400"> / day</span>
+                    </p>
+                    <p className="text-xs text-slate-500 dark:text-slate-400">
+                      {item.damagedQuantity > 0 ? `${item.damagedQuantity} damaged · ` : ""}{item.utilizationRate}% in use
+                    </p>
                   </div>
 
-                  <div className="grid gap-3 text-sm sm:grid-cols-3">
-                    <div>
-                      <p className="text-slate-500 dark:text-zinc-500">Rental</p>
-                      <p className="font-semibold text-slate-900 dark:text-zinc-50">
-                        {formatCurrency(item.rentalPrice, currencySettings)}
-                      </p>
+                  {canWrite || canDelete ? (
+                    <div className="mt-auto flex gap-2 border-t border-slate-100 pt-3 dark:border-white/5">
+                      {canWrite ? (
+                        <button type="button" onClick={() => openEditEditor(item)} className={`${appBtnSecondary} flex-1`}>
+                          <Pencil className="h-4 w-4" aria-hidden />
+                          Edit
+                        </button>
+                      ) : null}
+                      {canDelete ? (
+                        <button
+                          type="button"
+                          onClick={() => handleDelete(item)}
+                          disabled={deletingId === item.id}
+                          className={`${appBtnDanger} !px-3`}
+                          aria-label={`Delete ${item.name}`}
+                        >
+                          {deletingId === item.id ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <Trash2 className="h-4 w-4" aria-hidden />}
+                        </button>
+                      ) : null}
                     </div>
-                    <div>
-                      <p className="text-slate-500 dark:text-zinc-500">Damage fee</p>
-                      <p className="font-semibold text-slate-900 dark:text-zinc-50">
-                        {formatCurrency(item.damageFee, currencySettings)}
-                      </p>
-                    </div>
-                    <div>
-                      <p className="text-slate-500 dark:text-zinc-500">Utilization</p>
-                      <p className="font-semibold text-slate-900 dark:text-zinc-50">
-                        {item.utilizationRate}%
-                      </p>
-                    </div>
-                  </div>
-
-                  <div className="flex gap-2">
-                    <button
-                      type="button"
-                      onClick={() => openEditEditor(item)}
-                      className="inline-flex h-10 flex-1 items-center justify-center gap-2 rounded-lg border border-zinc-200 text-sm font-semibold text-zinc-800 transition hover:bg-zinc-100 dark:border-zinc-800 dark:text-zinc-100 dark:hover:bg-zinc-900 touch-target"
-                    >
-                      <Pencil className="h-4 w-4" />
-                      Edit
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleDelete(item)}
-                      disabled={deletingId === item.id}
-                      className="inline-flex h-10 w-11 items-center justify-center rounded-lg border border-rose-200 text-rose-700 transition hover:bg-rose-50 disabled:cursor-not-allowed disabled:opacity-60 touch-target"
-                      aria-label={`Delete ${item.name}`}
-                    >
-                      {deletingId === item.id ? (
-                        <Loader2 className="h-4 w-4 animate-spin" />
-                      ) : (
-                        <Trash2 className="h-4 w-4" />
-                      )}
-                    </button>
-                  </div>
+                  ) : null}
                 </div>
               </article>
             ))}
@@ -835,14 +764,23 @@ export default function InventoryManager({
       </section>
 
       {isEditorOpen ? (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 px-4 py-6">
-          <div className="max-h-full w-full max-w-5xl overflow-y-auto rounded-2xl border border-zinc-200 bg-white shadow-2xl dark:border-zinc-800 dark:bg-zinc-950">
-            <div className="sticky top-0 z-10 flex items-center justify-between gap-4 border-b border-zinc-200 bg-white/95 p-5 backdrop-blur dark:border-zinc-800 dark:bg-zinc-950/95">
-              <div>
-                <p className="text-xs font-semibold uppercase tracking-wider text-zinc-500">
-                  {editingItem ? "Edit item" : "Add item"}
-                </p>
-                <h2 className="mt-1 text-xl font-semibold text-zinc-950 dark:text-zinc-50">
+        <div
+          className="fixed inset-0 z-[80] flex items-end justify-center bg-slate-950/50 backdrop-blur-[2px] sm:items-center sm:px-4 sm:py-6"
+          role="presentation"
+          onKeyDown={(event) => {
+            if (event.key === "Escape") closeEditor();
+          }}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="inventory-editor-title"
+            className="animate-rise max-h-[95dvh] w-full max-w-5xl overflow-y-auto rounded-t-2xl border border-slate-200 bg-white shadow-2xl [animation-duration:180ms] sm:max-h-full sm:rounded-2xl dark:border-white/10 dark:bg-slate-900"
+          >
+            <div className="sticky top-0 z-10 flex items-center justify-between gap-4 border-b border-slate-100 bg-white/95 px-5 py-4 backdrop-blur dark:border-white/10 dark:bg-slate-900/95">
+              <div className="min-w-0">
+                <p className="text-xs font-medium text-slate-500 dark:text-slate-400">{editingItem ? "Edit item" : "Add item"}</p>
+                <h2 id="inventory-editor-title" className="truncate text-lg font-semibold text-slate-900 dark:text-white">
                   {editingItem?.name ?? "New inventory item"}
                 </h2>
               </div>
@@ -850,10 +788,10 @@ export default function InventoryManager({
                 type="button"
                 onClick={closeEditor}
                 disabled={saving}
-                className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-zinc-200 text-zinc-600 transition hover:bg-zinc-100 disabled:cursor-not-allowed dark:border-zinc-800 dark:text-zinc-300 dark:hover:bg-zinc-900"
+                className="inline-flex h-10 w-10 items-center justify-center rounded-lg text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 disabled:cursor-not-allowed dark:hover:bg-white/10 dark:hover:text-white"
                 aria-label="Close inventory form"
               >
-                <X className="h-4 w-4" />
+                <X className="h-5 w-5" aria-hidden />
               </button>
             </div>
 
@@ -863,7 +801,7 @@ export default function InventoryManager({
               className="grid gap-6 p-5 lg:grid-cols-[320px_minmax(0,1fr)]"
             >
               <div className="space-y-4">
-                <div className="overflow-hidden rounded-2xl border border-zinc-200 bg-zinc-50 dark:border-zinc-800 dark:bg-zinc-900">
+                <div className="overflow-hidden rounded-2xl border border-slate-200 bg-slate-50 dark:border-white/10 dark:bg-white/5">
                   <div className="aspect-square relative">
                     {imagePreview ? (
                       <Image
@@ -876,13 +814,13 @@ export default function InventoryManager({
                       />
                     ) : (
                       <div className="flex h-full items-center justify-center">
-                        <ImageIcon className="h-12 w-12 text-zinc-400" />
+                        <ImageIcon className="h-12 w-12 text-slate-300 dark:text-slate-600" aria-hidden />
                       </div>
                     )}
                   </div>
                 </div>
 
-                <label className="flex h-11 cursor-pointer items-center justify-center gap-2 rounded-lg border border-zinc-200 bg-white px-4 text-sm font-semibold text-zinc-800 transition hover:bg-zinc-100 dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-100 dark:hover:bg-zinc-900">
+                <label className={`${appBtnSecondary} w-full cursor-pointer focus-within:ring-2 focus-within:ring-cyan-500/60`}>
                   {uploadingImage ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}
                   {uploadingImage ? "Uploading image..." : "Upload image"}
                   <input
@@ -895,25 +833,18 @@ export default function InventoryManager({
                   />
                 </label>
 
-                <div className="rounded-2xl border border-zinc-200 p-4 dark:border-zinc-800">
-                  <p className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-zinc-500">
-                    Available now
-                  </p>
-                  <p
-                    className={`mt-2 text-3xl font-semibold ${
-                      quantityError ? "text-rose-600" : "text-slate-900 dark:text-zinc-50"
-                    }`}
-                  >
+                <div className="rounded-2xl border border-slate-200 p-4 dark:border-white/10">
+                  <p className="text-xs font-medium text-slate-500 dark:text-slate-400">Free now (owned − out − damaged)</p>
+                  <p className={`mt-1 text-3xl font-semibold tabular-nums ${quantityError ? "text-rose-600 dark:text-rose-300" : "text-slate-900 dark:text-white"}`}>
                     {availablePreview}
                   </p>
+                  {quantityError ? <p className="mt-1 text-xs text-rose-600 dark:text-rose-300">Out and damaged can’t exceed units owned.</p> : null}
                 </div>
               </div>
 
               <div className="space-y-5">
                 {formError ? (
-                  <div className="rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm font-medium text-rose-700">
-                    {formError}
-                  </div>
+                  <div role="alert" className={appAlertError}>{formError}</div>
                 ) : null}
 
                 <div className="grid gap-4 md:grid-cols-2">
@@ -923,7 +854,7 @@ export default function InventoryManager({
                       value={form.sku}
                       onChange={(event) => updateForm("sku", event.target.value)}
                       required
-                      className="field-input"
+                      className={appInput}
                     />
                   </Field>
                   <Field label="Name">
@@ -932,7 +863,7 @@ export default function InventoryManager({
                       value={form.name}
                       onChange={(event) => updateForm("name", event.target.value)}
                       required
-                      className="field-input"
+                      className={appInput}
                     />
                   </Field>
                   <Field label="Category">
@@ -943,7 +874,7 @@ export default function InventoryManager({
                         updateForm("category", event.target.value)
                       }
                       list="inventory-categories"
-                      className="field-input"
+                      className={appInput}
                     />
                     <datalist id="inventory-categories">
                       {data.categories.map((category) => (
@@ -958,7 +889,7 @@ export default function InventoryManager({
                       onChange={(event) =>
                         updateForm("status", event.target.value as InventoryStatus)
                       }
-                      className="field-input"
+                      className={appInput}
                     >
                       {formStatusOptions.map((option) => (
                         <option key={option.value} value={option.value}>
@@ -977,12 +908,12 @@ export default function InventoryManager({
                       updateForm("description", event.target.value)
                     }
                     rows={4}
-                    className="field-input min-h-28 resize-y py-3"
+                    className={`${appTextarea} min-h-28 resize-y`}
                   />
                 </Field>
 
                 <div className="grid gap-4 md:grid-cols-3">
-                  <Field label="Rental price">
+                  <Field label="Rental price (per day)">
                     <input
                       title="Rental price"
                       value={form.rentalPrice}
@@ -992,7 +923,7 @@ export default function InventoryManager({
                       type="number"
                       min="0"
                       step="0.01"
-                      className="field-input"
+                      className={appInput}
                     />
                   </Field>
                   <Field label="Cost price">
@@ -1005,7 +936,7 @@ export default function InventoryManager({
                       type="number"
                       min="0"
                       step="0.01"
-                      className="field-input"
+                      className={appInput}
                     />
                   </Field>
                   <Field label="Damage fee">
@@ -1018,7 +949,7 @@ export default function InventoryManager({
                       type="number"
                       min="0"
                       step="0.01"
-                      className="field-input"
+                      className={appInput}
                     />
                   </Field>
                 </div>
@@ -1034,10 +965,10 @@ export default function InventoryManager({
                       type="number"
                       min="0"
                       step="1"
-                      className="field-input"
+                      className={appInput}
                     />
                   </Field>
-                  <Field label="Rented (in progress)">
+                  <Field label="Out with customers">
                     <input
                       title="Rented out"
                       value={form.rentedQuantity}
@@ -1047,7 +978,7 @@ export default function InventoryManager({
                       type="number"
                       min="0"
                       step="1"
-                      className="field-input"
+                      className={appInput}
                     />
                   </Field>
                   <Field label="Damaged">
@@ -1060,10 +991,10 @@ export default function InventoryManager({
                       type="number"
                       min="0"
                       step="1"
-                      className="field-input"
+                      className={appInput}
                     />
                   </Field>
-                  <Field label="Low stock at">
+                  <Field label="Low-stock alert at">
                     <input
                       title="Low stock at"
                       value={form.minimumThreshold}
@@ -1073,25 +1004,16 @@ export default function InventoryManager({
                       type="number"
                       min="0"
                       step="1"
-                      className="field-input"
+                      className={appInput}
                     />
                   </Field>
                 </div>
 
-                <div className="flex flex-col-reverse gap-3 border-t border-zinc-200 pt-5 dark:border-zinc-800 sm:flex-row sm:justify-end">
-                  <button
-                    type="button"
-                    onClick={closeEditor}
-                    disabled={saving}
-                    className="inline-flex h-11 items-center justify-center rounded-lg border border-zinc-200 px-5 text-sm font-semibold text-zinc-800 transition hover:bg-zinc-100 disabled:cursor-not-allowed dark:border-zinc-800 dark:text-zinc-100 dark:hover:bg-zinc-900"
-                  >
+                <div className="flex flex-col-reverse gap-2 border-t border-slate-100 pt-5 sm:flex-row sm:justify-end dark:border-white/10">
+                  <button type="button" onClick={closeEditor} disabled={saving} className={appBtnSecondary}>
                     Cancel
                   </button>
-                  <button
-                    type="submit"
-                    disabled={saving || quantityError}
-                    className="inline-flex h-11 items-center justify-center gap-2 rounded-lg bg-zinc-950 px-5 text-sm font-semibold text-white transition hover:bg-zinc-800 disabled:cursor-not-allowed disabled:bg-zinc-400 dark:bg-white dark:text-zinc-950 dark:hover:bg-zinc-200"
-                  >
+                  <button type="submit" disabled={saving || quantityError} className={appBtnPrimary}>
                     {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
                     {saving ? "Saving..." : editingItem ? "Save changes" : "Create item"}
                   </button>
@@ -1120,7 +1042,7 @@ function Field({
 
   return (
     <div className="block">
-      <label id={`${id}-label`} className="mb-2 block text-xs font-semibold uppercase tracking-wider text-zinc-500">
+      <label id={`${id}-label`} className="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-300">
         {label}
       </label>
       {child}

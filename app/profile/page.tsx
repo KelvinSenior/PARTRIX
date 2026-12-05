@@ -14,7 +14,7 @@ export default async function ProfilePage() {
   }
 
   return (
-    <AppShell user={user} showFab={false}>
+    <AppShell user={user}>
       <PageHeader eyebrow="Account" title="Profile" description="Your account details and sign-in security." />
 
       <div className="grid gap-5 lg:grid-cols-[0.9fr_1.1fr]">

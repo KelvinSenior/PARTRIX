@@ -56,10 +56,9 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
   const agendaDays = calendar.weeks.flat().filter((day) => day.inMonth && (eventCount(day) > 0 || day.isToday));
 
   return (
-    <AppShell user={user} fabHref="/bookings/new" fabLabel="New booking">
+    <AppShell user={user}>
       <PageHeader
-        eyebrow="Schedule"
-        title="Availability calendar"
+        title="Calendar"
         description="See what goes out, what comes back and which deliveries are due, then check stock for any day."
         actions={
           <div className="flex items-center gap-2">

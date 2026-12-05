@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { appBtnPrimary, appBtnSecondary, appInput } from "@/lib/appStyles";
+import { appAlertError, appAlertSuccess, appBtnPrimary, appBtnSecondary, appInput } from "@/lib/appStyles";
 import type { SettingsDTO } from "@/types/settings";
 import type { PaymentMethod } from "@/types/finance";
 import BusinessIdentityForm from "@/components/settings/BusinessIdentityForm";
@@ -321,7 +321,7 @@ export default function SettingsForm({ initialSettings }: { initialSettings: Set
               ))}
             </select>
           </label>
-          <label className="space-y-2 text-sm text-zinc-300 sm:col-span-2">
+          <label className="space-y-2 text-sm text-slate-700 dark:text-slate-300 sm:col-span-2">
             <span>Workspace logo URL</span>
             <input
               type="url"
@@ -334,8 +334,8 @@ export default function SettingsForm({ initialSettings }: { initialSettings: Set
         </div>
       </CollapsibleSection>
 
-      {error ? <p className="rounded-2xl bg-rose-500/10 px-4 py-3 text-sm text-rose-200">{error}</p> : null}
-      {success ? <p className="rounded-2xl bg-emerald-500/10 px-4 py-3 text-sm text-emerald-200">{success}</p> : null}
+      {error ? <p role="alert" className={appAlertError}>{error}</p> : null}
+      {success ? <p role="status" className={appAlertSuccess}>{success}</p> : null}
 
       <div className="flex flex-wrap items-center gap-3">
         <button type="submit" disabled={loading || !dirty} className={appBtnPrimary}>
