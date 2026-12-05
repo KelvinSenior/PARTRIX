@@ -139,7 +139,7 @@ export default async function BookingDetailPage({ params }: PageProps) {
       <div className="grid gap-5 xl:grid-cols-[1.9fr_0.9fr]">
         <div className="space-y-5">
           {/* Items */}
-          <BookingItemEditor booking={booking} settings={settings} />
+          <BookingItemEditor key={booking.updatedAt} booking={booking} settings={settings} />
 
           {/* Payments */}
           {canReadFinance ? <section className={appCard}>
@@ -245,7 +245,8 @@ export default async function BookingDetailPage({ params }: PageProps) {
           {hasPermission(user.role, "finance:record") ? <BookingPaymentForm bookingId={booking.id} settings={settings} /> : null}
 
           {/* Item return form */}
-          {!["COMPLETED", "CANCELLED"].includes(booking.status) && (
+          {/* Returns only make sense once items can be out with the customer. */}
+          {["CONFIRMED", "IN_PROGRESS"].includes(booking.status) && (
             <BookingReturnForm booking={booking} />
           )}
         </div>

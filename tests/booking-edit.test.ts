@@ -471,4 +471,36 @@ describe("booking item reservation edits", () => {
     expect(tx.booking.update).not.toHaveBeenCalled();
     expect(tx.inventoryItem.update).not.toHaveBeenCalled();
   });
+
+  it("refuses to record returns for a pending booking whose items never went out", async () => {
+    tx.booking.findFirst.mockResolvedValue({ ...existingBooking, status: "PENDING", delivery: null });
+
+    await expect(returnBookingItems("booking-a", {
+      returnItems: [{ bookingItemId: "booking-item-a", quantity: 1 }],
+    } as never)).rejects.toThrow("Pending bookings have nothing to return");
+    expect(tx.bookingItem.update).not.toHaveBeenCalled();
+  });
+
+  it("adds a new item to a pending booking alongside the existing one", async () => {
+    tx.inventoryItem.findMany.mockResolvedValue([
+      { id: "item-a", name: "Chair", status: "AVAILABLE", totalQuantity: 10, unitPrice: decimal(10) },
+      { id: "item-b", name: "Table", status: "AVAILABLE", totalQuantity: 5, unitPrice: decimal(25) },
+    ]);
+
+    await updateBookingItems("booking-a", {
+      items: [
+        { bookingItemId: "booking-item-a", inventoryItemId: "item-a", quantity: 2 },
+        { inventoryItemId: "item-b", quantity: 1 },
+      ],
+    });
+
+    expect(tx.bookingItem.update).toHaveBeenCalledWith(expect.objectContaining({ where: { id: "booking-item-a", organizationId: "org-a" } }));
+    expect(tx.bookingItem.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({ bookingId: "booking-a", inventoryItemId: "item-b", quantity: 1, unitPrice: "25.00", totalPrice: "25.00" }),
+    });
+    expect(tx.bookingItem.delete).not.toHaveBeenCalled();
+    expect(tx.booking.update).toHaveBeenCalledWith(expect.objectContaining({
+      data: expect.objectContaining({ totalAmount: "45.00" }),
+    }));
+  });
 });

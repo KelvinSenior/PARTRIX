@@ -88,7 +88,23 @@ export default function BookingStatusControls({
 
   const isFinal = ["COMPLETED", "CANCELLED", "NO_SHOW"].includes(booking.status);
 
+  // Money already received (rental part + deposit). Confirming requires a payment.
+  const depositOutstanding = Math.max(0, booking.depositAmount - booking.depositPaid);
+  const rentalPaid = Math.max(0, booking.totalAmount - Math.max(0, booking.balanceDue - depositOutstanding));
+  const hasPayment = booking.depositPaid > 0 || rentalPaid > 0;
+
+  const confirmations: Record<string, string> = {
+    CANCELLED: "Cancel this booking? Its scheduled inventory will be released. Items already out must be returned first.",
+    NO_SHOW: "Mark this booking as a no-show? Its reserved inventory will be released.",
+    COMPLETED: "Mark this booking as completed? Every item must already be recorded as returned.",
+    PENDING: "Move this booking back to Pending so its items can be edited?",
+  };
+
   async function transitionTo(targetStatus: string) {
+    if (targetStatus === booking.status) return;
+    const question = confirmations[targetStatus];
+    if (question && !window.confirm(question)) return;
+
     setError(null);
     setLoading(true);
 
@@ -96,13 +112,13 @@ export default function BookingStatusControls({
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ action: "updateStatus", status: targetStatus }),
-    });
+    }).catch(() => null);
 
-    const data = await res.json();
+    const data = res ? await res.json().catch(() => null) : null;
     setLoading(false);
 
-    if (!res.ok) {
-      setError(data?.message ?? "Failed to update status.");
+    if (!res?.ok) {
+      setError(data?.message ?? "Failed to update status. Check your connection and try again.");
       return;
     }
 
@@ -110,7 +126,6 @@ export default function BookingStatusControls({
   }
 
   async function handleCancel() {
-    if (!confirm("Cancel this booking? Its scheduled inventory will be released. Items already out must be returned first.")) return;
     await transitionTo("CANCELLED");
   }
 
@@ -163,7 +178,8 @@ export default function BookingStatusControls({
                 key={step.target}
                 type="button"
                 onClick={() => transitionTo(step.target)}
-                disabled={loading}
+                disabled={loading || (step.target === "CONFIRMED" && !hasPayment)}
+                title={step.target === "CONFIRMED" && !hasPayment ? "Record a payment before confirming" : undefined}
                 className={`inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl px-4 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-60 ${step.style}`}
               >
                 <RefreshCcw className="h-3.5 w-3.5" aria-hidden />
@@ -171,6 +187,12 @@ export default function BookingStatusControls({
               </button>
             ))}
           </div>
+          {booking.status === "PENDING" && !hasPayment ? (
+            <p className="text-xs text-slate-500 dark:text-zinc-400">
+              Record a payment or deposit before confirming.{" "}
+              <a href="#booking-payment" className="font-semibold text-cyan-700 hover:underline dark:text-cyan-300">Record payment</a>
+            </p>
+          ) : null}
         </div>
       )}
 

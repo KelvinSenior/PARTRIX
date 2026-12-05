@@ -558,8 +558,11 @@ export async function returnBookingItems(
       throw new NotFoundError("Booking not found.");
     }
 
-    if (booking.status === "CANCELLED" || booking.status === "COMPLETED") {
+    if (booking.status === "CANCELLED" || booking.status === "COMPLETED" || booking.status === "NO_SHOW") {
       throw new InvalidOperationError("This booking cannot be returned.");
+    }
+    if (booking.status === "PENDING") {
+      throw new InvalidOperationError("Pending bookings have nothing to return. Confirm or cancel the booking instead.");
     }
 
     const returnItemIds = payload.returnItems.map((item) => item.bookingItemId);

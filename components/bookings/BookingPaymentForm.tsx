@@ -72,7 +72,7 @@ export default function BookingPaymentForm({ bookingId, settings }: { bookingId:
   }
 
   return (
-    <section className={`${appCard} p-6`}>
+    <section id="booking-payment" className={`${appCard} scroll-mt-24 p-6`}>
       <div className="mb-5">
         <h3 className="text-lg font-semibold text-slate-900 dark:text-white">Record payment</h3>
         <p className="mt-1 text-sm text-slate-600 dark:text-zinc-400">Log a payment, deposit, or refund for this booking.</p>
