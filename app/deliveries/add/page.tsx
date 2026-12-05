@@ -9,11 +9,11 @@ export default async function AddDeliveryPage() {
   if (!user) redirect("/login");
 
   return (
-    <AppShell user={user} showFab={false}>
+    <AppShell user={user}>
       <PageHeader
-        eyebrow="Dispatch"
+        back={{ href: "/deliveries", label: "Deliveries" }}
         title="Schedule delivery"
-        description="Add pickup, drop-off, and package details for the field team."
+        description="Choose the booking, then add the address, time and any notes for the driver."
       />
       <AddDeliveryForm />
     </AppShell>

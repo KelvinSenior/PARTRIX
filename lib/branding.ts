@@ -138,3 +138,20 @@ export function getBusinessIdentity(settings?: Partial<SettingsDTO> | null) {
     taxId: business.taxId || "",
   };
 }
+
+/** Date in the workspace format plus a 24h time in the workspace time zone, e.g. "12/12/2026, 14:30". */
+export function formatDateTime(value: string | Date | null | undefined, settings?: Partial<SettingsDTO> | null) {
+  if (!value) return "";
+  const date = value instanceof Date ? value : new Date(value);
+  if (Number.isNaN(date.getTime())) return "";
+  const timeZone = settings?.localization?.timeZone || defaultTimeZone;
+  let time: string;
+  try {
+    time = new Intl.DateTimeFormat("en-GB", { timeZone, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(date);
+  } catch {
+    time = new Intl.DateTimeFormat("en-GB", { timeZone: "UTC", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(date);
+  }
+  // A timestamp (not a calendar date), so format the day in the workspace zone too.
+  const day = formatDate(new Date(date.getTime() + (date.getUTCHours() === 0 && date.getUTCMinutes() === 0 ? 1 : 0)), settings);
+  return `${day}, ${time}`;
+}

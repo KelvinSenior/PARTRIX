@@ -1,5 +1,6 @@
 "use client";
 
+import { appBtnSecondary } from "@/lib/appStyles";
 import { useMemo, useState } from "react";
 import { Button, FormField, Input, Textarea } from "@/components/ui";
 
@@ -120,13 +121,13 @@ export default function CustomerForm({ initialData, onSubmit, isLoading }: Custo
   return (
     <form onSubmit={handleSubmit} className="space-y-6">
       {error ? (
-        <div className="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700 dark:border-rose-700/40 dark:bg-rose-950/50 dark:text-rose-200">
+        <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800 dark:border-rose-400/30 dark:bg-rose-500/10 dark:text-rose-200">
           {error}
         </div>
       ) : null}
 
       <div className="grid gap-4 sm:grid-cols-2">
-        <FormField label="First Name" htmlFor="first-name" required error={fieldErrors.firstName}>
+        <FormField label="First name" htmlFor="first-name" required error={fieldErrors.firstName}>
           <Input
             id="first-name"
             type="text"
@@ -135,7 +136,7 @@ export default function CustomerForm({ initialData, onSubmit, isLoading }: Custo
             aria-invalid={Boolean(fieldErrors.firstName)}
           />
         </FormField>
-        <FormField label="Last Name" htmlFor="last-name" error={fieldErrors.lastName}>
+        <FormField label="Last name" htmlFor="last-name" error={fieldErrors.lastName}>
           <Input
             id="last-name"
             type="text"
@@ -194,9 +195,14 @@ export default function CustomerForm({ initialData, onSubmit, isLoading }: Custo
         />
       </FormField>
 
-      <Button type="submit" disabled={isLoading}>
-        {isLoading ? "Saving..." : "Save customer"}
-      </Button>
+      <div className="flex flex-col-reverse gap-2 border-t border-slate-100 pt-5 sm:flex-row sm:justify-end dark:border-white/5">
+        <button type="button" onClick={() => window.history.back()} className={appBtnSecondary}>
+          Cancel
+        </button>
+        <Button type="submit" disabled={isLoading}>
+          {isLoading ? "Saving…" : "Save customer"}
+        </Button>
+      </div>
     </form>
   );
 }

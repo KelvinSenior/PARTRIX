@@ -17,8 +17,8 @@ export default async function EditCustomerPage({ params }: { params: Promise<{ i
   if (!customer) notFound();
 
   return (
-    <AppShell user={user} showFab={false}>
-      <PageHeader eyebrow="Customers" title="Edit customer" description="Update customer information." />
+    <AppShell user={user}>
+      <PageHeader back={{ href: `/customers/${customer.id}`, label: "Customer" }} title="Edit customer" description="Update contact details and notes." />
       <EditCustomerForm
         customerId={customer.id}
         initialData={{

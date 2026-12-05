@@ -5,6 +5,9 @@ import { Plus } from "lucide-react";
 import AppShell from "@/components/layout/AppShell";
 import PageHeader from "@/components/layout/PageHeader";
 import { listDamageReports } from "@/services/damage";
+import { getOrganizationSettings } from "@/services/settings";
+import { ShieldCheck } from "lucide-react";
+import { hasPermission } from "@/lib/rolePolicy";
 import DamageCard from "@/components/damage/DamageCard";
 import { EmptyState } from "@/components/ui";
 import Pagination from "@/components/ui/Pagination";
@@ -15,27 +18,32 @@ export default async function DamagePage({ searchParams }: { searchParams: Promi
   const user = await getCurrentTenantUser();
   if (!user) redirect("/login");
 
-  const result = await listDamageReports(parsePageParams(await searchParams, { defaultPageSize: 20 }));
+  const [result, settings] = await Promise.all([
+    listDamageReports(parsePageParams(await searchParams, { defaultPageSize: 20 })),
+    getOrganizationSettings(),
+  ]);
   const items = result.items;
 
   return (
-    <AppShell user={user} fabHref="/damage/add" fabLabel="New report">
+    <AppShell user={user}>
       <PageHeader
-        eyebrow="Operations"
         title="Damage reports"
-        description="Track damage incidents and keep inventory counts accurate."
+        description="Damaged or lost items, open reports first. Resolving a report updates stock counts."
         actions={
-          <Link href="/damage/add" className={appBtnPrimary}>
-            <Plus className="h-4 w-4" aria-hidden />
-            New report
-          </Link>
+          hasPermission(user.role, "damage:report") ? (
+            <Link href="/damage/add" className={appBtnPrimary}>
+              <Plus className="h-4 w-4" aria-hidden />
+              Report damage
+            </Link>
+          ) : null
         }
       />
 
       {items.length === 0 ? (
         <EmptyState
-          title="No damage reports"
-          description="Track damage incidents and keep inventory counts accurate."
+          icon={ShieldCheck}
+          title="No damage reported"
+          description="Damage recorded during returns, or reported here, will be listed for follow-up."
           action={
             <Link href="/damage/add" className={appBtnPrimary}>
               Add report
@@ -43,9 +51,9 @@ export default async function DamagePage({ searchParams }: { searchParams: Promi
           }
         />
       ) : (
-        <div className="grid gap-4">
+        <div className="grid gap-3">
           {items.map((item) => (
-            <DamageCard key={item.id} d={item} />
+            <DamageCard key={item.id} d={item} settings={settings} />
           ))}
         </div>
       )}

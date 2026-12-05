@@ -10,15 +10,8 @@ import { getCustomerDetail, getCustomerBookings, getCustomerAnalytics } from "@/
 import { getOrganizationSettings } from "@/services/settings";
 import { formatAmount, formatDate } from "@/lib/branding";
 import { hasPermission } from "@/lib/rolePolicy";
-import { appBtnPrimary, appCard } from "@/lib/appStyles";
-
-const statusStyles: Record<string, string> = {
-  COMPLETED: "bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300",
-  PENDING: "bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300",
-  CONFIRMED: "bg-sky-100 text-sky-700 dark:bg-sky-500/15 dark:text-sky-300",
-  IN_PROGRESS: "bg-cyan-100 text-cyan-700 dark:bg-cyan-500/15 dark:text-cyan-300",
-  CANCELLED: "bg-rose-100 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300",
-};
+import { appBtnPrimary, appCard, appTable, appTd, appTh, appTr } from "@/lib/appStyles";
+import StatusBadge from "@/components/ui/StatusBadge";
 
 export default async function CustomerDetailsPage({ params }: { params: Promise<{ id: string }> }) {
   const user = await getCurrentTenantUser();
@@ -38,9 +31,9 @@ export default async function CustomerDetailsPage({ params }: { params: Promise<
   if (!customer) notFound();
 
   return (
-    <AppShell user={user} showFab={false}>
+    <AppShell user={user}>
       <PageHeader
-        eyebrow="Customer"
+        back={{ href: "/customers", label: "Customers" }}
         title={`${customer.firstName} ${customer.lastName ?? ""}`.trim()}
         description={customer.company ?? undefined}
         actions={canEdit ? (
@@ -61,7 +54,7 @@ export default async function CustomerDetailsPage({ params }: { params: Promise<
 
       <div className="grid gap-5 xl:grid-cols-2">
         <div className={appCard}>
-          <h3 className="text-lg font-semibold text-slate-900 dark:text-white">Contact information</h3>
+          <h3 className="text-base font-semibold text-slate-900 dark:text-white">Contact information</h3>
           <dl className="mt-4 space-y-3 text-sm">
             {[
               ["Email", customer.email],
@@ -81,7 +74,7 @@ export default async function CustomerDetailsPage({ params }: { params: Promise<
 
         {analytics ? (
           <div className={appCard}>
-            <h3 className="text-lg font-semibold text-slate-900 dark:text-white">Analytics</h3>
+            <h3 className="text-base font-semibold text-slate-900 dark:text-white">Analytics</h3>
             <dl className="mt-4 space-y-3 text-sm">
               <div>
                 <dt className="text-slate-500 dark:text-zinc-400">Average order value</dt>
@@ -99,42 +92,40 @@ export default async function CustomerDetailsPage({ params }: { params: Promise<
       </div>
 
       <div className={appCard}>
-        <h3 className="text-lg font-semibold text-slate-900 dark:text-white">Booking history</h3>
+        <h3 className="text-base font-semibold text-slate-900 dark:text-white">Booking history</h3>
         <div className="mt-4 overflow-x-auto">
           {bookings.length === 0 ? (
             <p className="text-sm text-slate-500 dark:text-zinc-400">No bookings yet</p>
           ) : (
-            <table className="w-full min-w-[560px] text-sm">
+            <table className={`${appTable} !min-w-[560px]`}>
               <thead>
-                <tr className="border-b border-slate-200 text-left text-slate-500 dark:border-white/10 dark:text-zinc-400">
-                  <th className="pb-2 font-medium">Booking #</th>
-                  <th className="pb-2 font-medium">Date</th>
-                  <th className="pb-2 font-medium">Items</th>
+                <tr className="border-b border-slate-200 dark:border-white/10">
+                  <th className={appTh}>Booking</th>
+                  <th className={appTh}>Event</th>
+                  <th className={appTh}>Items</th>
                   {canReadFinance ? <>
-                    <th className="pb-2 font-medium">Total</th>
-                    <th className="pb-2 font-medium">Balance</th>
+                    <th className={`${appTh} text-right`}>Total</th>
+                    <th className={`${appTh} text-right`}>Balance</th>
                   </> : null}
-                  <th className="pb-2 font-medium">Status</th>
+                  <th className={appTh}>Status</th>
                 </tr>
               </thead>
               <tbody>
                 {bookings.map((b) => (
-                  <tr key={b.id} className="border-b border-slate-100 text-slate-700 last:border-0 dark:border-white/5 dark:text-zinc-300">
-                    <td className="py-3">
+                  <tr key={b.id} className={appTr}>
+                    <td className={appTd}>
                       <Link href={`/bookings/${b.id}`} className="font-mono text-cyan-700 hover:underline dark:text-cyan-300">
                         {b.bookingNumber}
                       </Link>
                     </td>
-                    <td className="py-3">{formatDate(b.eventDate, settings)}</td>
-                    <td className="py-3">{b.itemCount}</td>
+                    <td className={appTd}>{formatDate(b.eventDate, settings)}</td>
+                    <td className={appTd}>{b.itemCount}</td>
                     {canReadFinance ? <>
-                      <td className="py-3">{formatAmount(b.totalAmount ?? 0, settings)}</td>
-                      <td className="py-3">{formatAmount(b.balanceDue ?? 0, settings)}</td>
+                      <td className={`${appTd} text-right`}>{formatAmount(b.totalAmount ?? 0, settings)}</td>
+                      <td className={`${appTd} text-right ${(b.balanceDue ?? 0) > 0 ? "font-medium text-amber-700 dark:text-amber-300" : ""}`}>{formatAmount(b.balanceDue ?? 0, settings)}</td>
                     </> : null}
-                    <td className="py-3">
-                      <span className={`rounded-full px-3 py-1 text-xs font-semibold ${statusStyles[b.status] ?? "bg-slate-100 text-slate-700 dark:bg-zinc-800 dark:text-zinc-300"}`}>
-                        {b.status.replace(/_/g, " ")}
-                      </span>
+                    <td className={appTd}>
+                      <StatusBadge status={b.status} size="sm" />
                     </td>
                   </tr>
                 ))}

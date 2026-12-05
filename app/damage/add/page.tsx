@@ -19,8 +19,8 @@ export default async function ReportDamagePage() {
   });
 
   return (
-    <AppShell user={user} showFab={false}>
-      <PageHeader eyebrow="Damage" title="Report damage" description="Log damaged items so stock levels and charges stay accurate." />
+    <AppShell user={user}>
+      <PageHeader back={{ href: "/damage", label: "Damage reports" }} title="Report damage" description="Log damaged items so stock levels and charges stay accurate." />
       <div className={`max-w-xl ${appCard}`}>
         <DamageForm inventoryItems={items} />
       </div>

@@ -9,9 +9,9 @@ export default async function AddCustomerPage() {
   if (!user) redirect("/login");
 
   return (
-    <AppShell user={user} showFab={false}>
+    <AppShell user={user}>
       <PageHeader
-        eyebrow="Customers"
+        back={{ href: "/customers", label: "Customers" }}
         title="Add customer"
         description="Create a new customer record for bookings and finance."
       />
