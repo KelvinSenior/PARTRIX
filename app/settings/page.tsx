@@ -14,6 +14,8 @@ import Pagination from "@/components/ui/Pagination";
 import { parsePageParams } from "@/lib/pagination";
 import { hasPermission } from "@/lib/rolePolicy";
 import PlanPanel from "@/components/settings/PlanPanel";
+import DeleteWorkspaceCard from "@/components/account/DeleteWorkspaceCard";
+import { getDeletionOptions } from "@/services/accountDeletion";
 import { getPlanUsage, getWorkspacePlan } from "@/services/plans";
 
 export default async function SettingsPage({ searchParams }: { searchParams: Promise<{ auditPage?: string }> }) {
@@ -27,9 +29,10 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
   const canManageSettings = hasPermission(user.role, "settings:manage");
   const canManageMembers = hasPermission(user.role, "members:manage");
   const canReadAudit = hasPermission(user.role, "audit:read");
-  const [plan, usage] = await Promise.all([
+  const [plan, usage, deletion] = await Promise.all([
     getWorkspacePlan(user.organizationId!),
     getPlanUsage(user.organizationId!, settings.localization.timeZone),
+    getDeletionOptions(user.id),
   ]);
   const auditPage = canReadAudit
     ? await listActivityLogs(parsePageParams(await searchParams, { pageKey: "auditPage", defaultPageSize: 50 }))
@@ -48,6 +51,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
     { id: "plan", label: "Plan & usage" },
     { id: "team", label: "Team" },
     ...(canReadAudit ? [{ id: "activity", label: "Activity log" }] : []),
+    ...(deletion.canDeleteWorkspace ? [{ id: "danger", label: "Delete workspace" }] : []),
   ];
 
   return (
@@ -94,6 +98,8 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
               </div>
             </section>
           ) : null}
+
+          {deletion.canDeleteWorkspace && deletion.workspaceName ? <DeleteWorkspaceCard workspaceName={deletion.workspaceName} /> : null}
         </div>
       </div>
     </AppShell>

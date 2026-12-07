@@ -5,6 +5,8 @@ import PageHeader from "@/components/layout/PageHeader";
 import ChangePasswordForm from "@/components/auth/ChangePasswordForm";
 import LogoutButton from "@/components/auth/LogoutButton";
 import { appBtnSecondary, appCard } from "@/lib/appStyles";
+import DeleteAccountCard from "@/components/account/DeleteAccountCard";
+import { getDeletionOptions } from "@/services/accountDeletion";
 
 export default async function ProfilePage() {
   const user = await getCurrentTenantUser();
@@ -12,6 +14,8 @@ export default async function ProfilePage() {
   if (!user) {
     redirect("/login");
   }
+
+  const deletion = await getDeletionOptions(user.id);
 
   return (
     <AppShell user={user}>
@@ -45,6 +49,8 @@ export default async function ProfilePage() {
           </div>
         </section>
       </div>
+
+      <DeleteAccountCard canDeleteAccount={deletion.canDeleteAccount} workspaceName={deletion.workspaceName} />
     </AppShell>
   );
 }

@@ -544,7 +544,14 @@ export default function LandingPage() {
               </ul>
             </div>
           </div>
-          <p className="mt-10 border-t border-slate-200 pt-6 text-xs text-slate-500">© {new Date().getFullYear()} Partrix. All rights reserved.</p>
+          <div className="mt-10 flex flex-col gap-3 border-t border-slate-200 pt-6 text-xs text-slate-500 sm:flex-row sm:items-center sm:justify-between">
+            <p>© {new Date().getFullYear()} Partrix by SKS Labs. All rights reserved.</p>
+            <nav aria-label="Legal" className="flex flex-wrap gap-x-5 gap-y-2">
+              <Link className="hover:text-slate-900" href="/privacy">Privacy Policy</Link>
+              <Link className="hover:text-slate-900" href="/terms">Terms of Service</Link>
+              <Link className="hover:text-slate-900" href="/delete-account">Delete account</Link>
+            </nav>
+          </div>
         </div>
       </footer>
     </main>

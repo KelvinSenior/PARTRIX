@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { Building2, Lock, Mail, Phone, User } from "lucide-react";
 import AuthInput from "@/components/auth/AuthInput";
 import AuthPrimaryButton from "@/components/auth/AuthPrimaryButton";
@@ -199,6 +200,12 @@ export default function SignupForm({ initialError, invitationToken }: { initialE
           </div>
         )}
       </div>
+      <p className="text-center text-xs leading-5 text-slate-500 dark:text-zinc-400">
+        By creating an account you agree to the{" "}
+        <Link href="/terms" target="_blank" className="font-medium text-cyan-700 underline-offset-2 hover:underline dark:text-cyan-300">Terms of Service</Link>{" "}
+        and{" "}
+        <Link href="/privacy" target="_blank" className="font-medium text-cyan-700 underline-offset-2 hover:underline dark:text-cyan-300">Privacy Policy</Link>.
+      </p>
     </form>
   );
 }

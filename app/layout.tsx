@@ -59,9 +59,7 @@ export const metadata: Metadata = {
     icon: [
       { url: "/brand/Partrix_Logo_icon-only-no_background.png", type: "image/png" },
     ],
-    apple: [
-      { url: "/brand/Partrix_Logo_icon-only-no_background.png", type: "image/png" },
-    ],
+    apple: [{ url: "/icons/apple-touch-icon.png", sizes: "180x180", type: "image/png" }],
   },
 };
 
