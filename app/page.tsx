@@ -1,26 +1,27 @@
 import type { Metadata } from "next";
 import LandingPage from "@/components/landing/LandingPage";
 
+const title = "Partrix | Rental business software for bookings, stock and payments";
+const description =
+  "Run your rental business without the chaos. Bookings, inventory, customers, payments, deliveries and returns in one simple workspace. Free to start.";
+
 export const metadata: Metadata = {
-  title: "Partrix | Rental Business Management Software",
-  description:
-    "Run your rental business from one place. Manage inventory, bookings, customers, payments, deliveries, and daily operations with Partrix.",
+  title,
+  description,
   alternates: {
     canonical: "https://partrix.app",
   },
   openGraph: {
-    title: "Partrix | Rental Business Management Software",
-    description:
-      "Manage inventory, bookings, customers, payments, and daily operations from one platform built for rental businesses.",
+    title,
+    description,
     url: "https://partrix.app",
     siteName: "Partrix",
     type: "website",
   },
   twitter: {
     card: "summary_large_image",
-    title: "Partrix | Rental Business Management Software",
-    description:
-      "Manage inventory, bookings, customers, payments, and daily operations from one platform built for rental businesses.",
+    title,
+    description,
   },
 };
 

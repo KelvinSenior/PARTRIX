@@ -4,14 +4,9 @@ import { useState } from "react";
 import Link from "next/link";
 import { Menu, X } from "lucide-react";
 
-const navigation = [
-  { label: "Product", href: "#product" },
-  { label: "Solutions", href: "#audience" },
-  { label: "Pricing", href: "#pricing" },
-  { label: "Resources", href: "#how-it-works" },
-];
+type NavItem = { label: string; href: string };
 
-export default function MobileMenu() {
+export default function MobileMenu({ items }: { items: NavItem[] }) {
   const [open, setOpen] = useState(false);
 
   function closeMenu() {
@@ -38,7 +33,7 @@ export default function MobileMenu() {
         className="absolute right-0 top-14 z-50 w-[min(20rem,calc(100vw-2.5rem))] rounded-xl border border-slate-200 bg-white p-3 shadow-xl"
       >
         <ul className="space-y-1">
-          {navigation.map((item) => (
+          {items.map((item) => (
             <li key={item.href}>
               <Link
                 href={item.href}
@@ -63,7 +58,7 @@ export default function MobileMenu() {
             onClick={closeMenu}
             className="inline-flex min-h-11 items-center justify-center rounded-lg bg-[#0B1020] px-3 text-sm font-semibold text-white transition hover:bg-slate-800"
           >
-            Get started
+            Start free
           </Link>
         </div>
       </nav>
