@@ -13,6 +13,8 @@ const envSchema = z.object({
   INVOICE_EMAIL_FROM: z.string().optional(),
   /** Public base URL used in emailed links, e.g. https://partrix.app */
   APP_URL: z.string().url().optional(),
+  /** "true" makes Free-plan limits block new members, items and bookings. Off during early access. */
+  PLAN_LIMITS_ENFORCED: z.enum(["true", "false"]).default("false"),
 });
 
 const parsedEnv = envSchema.safeParse(process.env);

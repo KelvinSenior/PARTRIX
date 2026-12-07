@@ -6,6 +6,7 @@ import TopNav from "@/components/dashboard/TopNav";
 import { appShell } from "@/lib/appStyles";
 import { getLogoSrc } from "@/lib/branding";
 import { getOrganizationSettings } from "@/services/settings";
+import { getWorkspacePlan } from "@/services/plans";
 
 type AppShellProps = {
   user: SessionUser;
@@ -22,13 +23,23 @@ async function getWorkspaceIdentity() {
   }
 }
 
+/** Whether to show Pro promotions. Fails closed (no promotion) if the plan can't be read. */
+async function getShowPromo(organizationId: string | null | undefined) {
+  if (!organizationId) return false;
+  try {
+    return (await getWorkspacePlan(organizationId)).features.showPromotions;
+  } catch {
+    return false;
+  }
+}
+
 export default async function AppShell({ user, children }: AppShellProps) {
-  const { businessName, logoSrc } = await getWorkspaceIdentity();
+  const [{ businessName, logoSrc }, showPromo] = await Promise.all([getWorkspaceIdentity(), getShowPromo(user.organizationId)]);
 
   return (
     // The root layout pads every page; the app shell is full-bleed, so cancel that padding.
     <div className={`${appShell} -mx-4 overflow-x-clip md:-mx-6 lg:-mx-8 lg:pl-64`}>
-      <Sidebar role={user.role} businessName={businessName} logoSrc={logoSrc} />
+      <Sidebar role={user.role} businessName={businessName} logoSrc={logoSrc} showPromo={showPromo} />
       <div className="flex min-h-[100dvh] min-w-0 flex-col">
         <TopNav user={user} businessName={businessName} />
         <main

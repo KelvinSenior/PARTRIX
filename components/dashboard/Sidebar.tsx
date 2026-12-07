@@ -5,6 +5,7 @@ import Image from "next/image";
 import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { CalendarClock, PackageX, Truck } from "lucide-react";
+import GoProCard from "@/components/plans/GoProCard";
 import { subscribeToMediaQuery, useVisibleInterval } from "@/hooks/useVisibleInterval";
 import { getNavGroupsForRole, isNavActive } from "@/lib/navConfig";
 import PartrixLogo from "@/components/brand/PartrixLogo";
@@ -17,7 +18,7 @@ type LiveAlertCounts = {
 };
 
 /** Desktop sidebar: workspace identity, grouped navigation and live operational counts. */
-export default function Sidebar({ role, businessName, logoSrc }: { role: UserRole; businessName?: string; logoSrc?: string }) {
+export default function Sidebar({ role, businessName, logoSrc, showPromo = false }: { role: UserRole; businessName?: string; logoSrc?: string; showPromo?: boolean }) {
   const pathname = usePathname() || "/";
   const groups = getNavGroupsForRole(role);
   const [alerts, setAlerts] = useState<LiveAlertCounts | null>(null);
@@ -100,6 +101,7 @@ export default function Sidebar({ role, businessName, logoSrc }: { role: UserRol
       </nav>
 
       <div className="shrink-0 border-t border-slate-100 p-3 dark:border-white/5">
+        {showPromo ? <GoProCard /> : null}
         <div className="rounded-xl bg-slate-50 p-3 dark:bg-white/[0.03]">
           <div className="flex items-center justify-between px-1">
             <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Today</p>

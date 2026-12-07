@@ -36,7 +36,10 @@ export function apiErrorFromException(
   fallbackStatus = 500,
   overrides: { conflict?: string; notFound?: string; linked?: string } = {},
 ) {
-  if (error instanceof DomainError) return apiError(error.message, error.status);
+  if (error instanceof DomainError) {
+    const details = "details" in error ? (error as { details?: Record<string, unknown> }).details : undefined;
+    return apiError(error.message, error.status, details);
+  }
   if (error instanceof ZodError) return validationError(error);
 
   switch (prismaErrorCode(error)) {

@@ -3,6 +3,7 @@ import { NotFoundError } from "@/lib/domainErrors";
 import { deleteStoredImageByUrl } from "@/services/images";
 import { prisma } from "@/lib/prisma";
 import { requirePermission } from "@/lib/permissions";
+import { assertWithinPlanLimit } from "@/services/plans";
 import { createNotification } from "@/services/notification";
 import { getOrganizationSettings } from "@/services/settings";
 import {
@@ -314,6 +315,7 @@ export async function createInventoryItem(data: InventoryItemPayload) {
   const user = await requirePermission("inventory:write");
   const organizationId = user.organizationId!;
   const settings = await getOrganizationSettings();
+  await assertWithinPlanLimit(organizationId, "inventoryItems");
   const item = await prisma.inventoryItem.create({
     data: { organizationId, ...toPrismaData(data) },
   });

@@ -1,21 +1,40 @@
 "use client";
 
 import { useState } from "react";
-import { Download, Mail } from "lucide-react";
+import Link from "next/link";
+import { Download, Mail, Sparkles } from "lucide-react";
 import { appBtnPrimary, appBtnSecondary, appCard, appInput, appLabel, appTextarea } from "@/lib/appStyles";
 import Modal from "@/components/ui/Modal";
 import { toastError, toastSuccess } from "@/components/ui/Toast";
+import ProBenefits from "@/components/plans/ProBenefits";
+
+const PROMO_KEY = "partrix-invoice-promo-shown";
 
 type InvoiceActionsProps = {
   bookingId: string;
   customerEmail?: string | null;
+  /** Free workspaces see a short Pro note after downloading, at most once per session. */
+  showPromo?: boolean;
 };
 
-export default function InvoiceActions({ bookingId, customerEmail }: InvoiceActionsProps) {
+export default function InvoiceActions({ bookingId, customerEmail, showPromo = false }: InvoiceActionsProps) {
   const [open, setOpen] = useState(false);
   const [to, setTo] = useState(customerEmail ?? "");
   const [message, setMessage] = useState("");
   const [sending, setSending] = useState(false);
+  const [promoOpen, setPromoOpen] = useState(false);
+
+  // The download itself is never delayed: the link works as normal and the note opens alongside it.
+  function handleDownload() {
+    if (!showPromo) return;
+    try {
+      if (sessionStorage.getItem(PROMO_KEY)) return;
+      sessionStorage.setItem(PROMO_KEY, "1");
+    } catch {
+      /* storage blocked: still fine to show once */
+    }
+    window.setTimeout(() => setPromoOpen(true), 400);
+  }
 
   async function sendInvoice(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -59,6 +78,7 @@ export default function InvoiceActions({ bookingId, customerEmail }: InvoiceActi
           download
           target="_blank"
           rel="noopener noreferrer"
+          onClick={handleDownload}
           className={`${appBtnSecondary} w-full`}
         >
           <Download className="h-4 w-4" aria-hidden />
@@ -101,6 +121,22 @@ export default function InvoiceActions({ bookingId, customerEmail }: InvoiceActi
             </button>
           </div>
         </form>
+      </Modal>
+
+      <Modal open={promoOpen} onClose={() => setPromoOpen(false)} title="Your invoice is downloading" description="Check your downloads folder in a moment." size="sm">
+        <div className="rounded-xl border border-cyan-200 bg-cyan-50 p-4 dark:border-cyan-400/30 dark:bg-cyan-500/10">
+          <p className="flex items-center gap-2 text-sm font-semibold text-cyan-900 dark:text-cyan-100">
+            <Sparkles className="h-4 w-4" aria-hidden />
+            Partrix Pro is coming soon
+          </p>
+          <div className="mt-3">
+            <ProBenefits />
+          </div>
+        </div>
+        <div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+          <button type="button" onClick={() => setPromoOpen(false)} className={appBtnSecondary}>Close</button>
+          <Link href="/settings#plan" onClick={() => setPromoOpen(false)} className={appBtnPrimary}>See plans</Link>
+        </div>
       </Modal>
     </section>
   );

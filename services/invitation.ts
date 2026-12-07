@@ -2,6 +2,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { InvalidOperationError } from "@/lib/domainErrors";
 import { prisma } from "@/lib/prisma";
 import { requirePermission } from "@/lib/permissions";
+import { assertWithinPlanLimit } from "@/services/plans";
 
 const INVITATION_LIFETIME_MS = 7 * 24 * 60 * 60 * 1000;
 
@@ -12,6 +13,11 @@ export async function createInvitation(email: string, role: "MANAGER" | "STAFF")
   if (await prisma.user.findUnique({ where: { email: normalizedEmail }, select: { id: true } })) {
     throw new InvalidOperationError("An account already exists for this email address.");
   }
+  // A re-invite replaces the previous pending invitation for the same email, so it doesn't add a seat.
+  const replacesPending = await prisma.organizationInvitation.count({
+    where: { organizationId: user.organizationId!, email: normalizedEmail, acceptedAt: null, revokedAt: null, expiresAt: { gt: new Date() } },
+  });
+  if (!replacesPending) await assertWithinPlanLimit(user.organizationId!, "members");
 
   const token = randomBytes(32).toString("hex");
   const tokenHash = createHash("sha256").update(token).digest("hex");

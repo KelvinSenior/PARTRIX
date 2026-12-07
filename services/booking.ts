@@ -6,6 +6,7 @@ import { prisma } from "@/lib/prisma";
 import { runSerializable } from "@/lib/transactions";
 import { requirePermission } from "@/lib/permissions";
 import { getOrganizationSettings } from "@/services/settings";
+import { assertWithinPlanLimit } from "@/services/plans";
 import { logActivity } from "@/services/audit";
 import { createNotification } from "@/services/notification";
 import { getInventoryAvailability } from "@/services/inventoryAvailability";
@@ -192,6 +193,7 @@ export async function createBooking(payload: BookingPayload): Promise<BookingDTO
   if (payload.initialPayment && settings.payment.requireTransactionReference && !payload.initialPayment.transactionReference?.trim()) {
     throw new InvalidOperationError("Transaction reference is required by workspace settings.");
   }
+  await assertWithinPlanLimit(organizationId, "bookingsPerMonth", settings.localization.timeZone);
 
   const createdBooking = await runSerializable(async (tx) => {
     const eventDate = new Date(payload.eventDate);

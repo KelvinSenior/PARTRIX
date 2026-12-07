@@ -17,6 +17,7 @@ import { listPayments } from "@/services/finance";
 import { hasPermission } from "@/lib/rolePolicy";
 import { getOrganizationSettings } from "@/services/settings";
 import { formatAmount, formatDate } from "@/lib/branding";
+import { getWorkspacePlan } from "@/services/plans";
 
 type PageProps = {
   params: Promise<{ id: string }>;
@@ -36,10 +37,11 @@ export default async function BookingDetailPage({ params }: PageProps) {
 
   // Staff can view bookings without finance access; only load payments when allowed.
   const canReadFinance = hasPermission(user.role, "finance:read");
-  const [booking, bookingPayments, settings] = await Promise.all([
+  const [booking, bookingPayments, settings, plan] = await Promise.all([
     getBooking(id),
     canReadFinance ? listPayments(undefined, undefined, { bookingId: id }) : Promise.resolve([]),
     getOrganizationSettings(),
+    getWorkspacePlan(user.organizationId!),
   ]);
 
   if (!booking) {
@@ -206,7 +208,7 @@ export default async function BookingDetailPage({ params }: PageProps) {
 
           {hasPermission(user.role, "finance:record") ? <BookingPaymentForm bookingId={booking.id} settings={settings} /> : null}
 
-          {canReadFinance ? <InvoiceActions bookingId={booking.id} customerEmail={booking.customer.email} /> : null}
+          {canReadFinance ? <InvoiceActions bookingId={booking.id} customerEmail={booking.customer.email} showPromo={plan.features.showPromotions} /> : null}
         </div>
       </div>
     </AppShell>

@@ -39,3 +39,13 @@ export class UnauthorizedError extends DomainError {
     this.name = "UnauthorizedError";
   }
 }
+
+/** A Free-plan limit was reached. `details.code` lets the UI offer an upgrade. */
+export class PlanLimitError extends DomainError {
+  readonly details: Record<string, unknown>;
+  constructor(message: string, details: { limit: string; max: number }) {
+    super(message, 403);
+    this.name = "PlanLimitError";
+    this.details = { code: "PLAN_LIMIT", ...details };
+  }
+}

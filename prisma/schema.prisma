@@ -16,6 +16,10 @@ model Organization {
   slug           String                   @unique
   ownerId        String?                  @db.Uuid
   settings       Json?
+  /// Subscription plan. PRO with a past planExpiresAt is treated as FREE.
+  plan           WorkspacePlan            @default(FREE)
+  planExpiresAt  DateTime?
+  planSource     PlanSource?
   users          User[]
   invitations    OrganizationInvitation[]
   customers      Customer[]
@@ -377,6 +381,17 @@ model RateLimitBucket {
   resetAt DateTime
 
   @@index([resetAt])
+}
+
+enum WorkspacePlan {
+  FREE
+  PRO
+}
+
+enum PlanSource {
+  MANUAL
+  PAYSTACK
+  PLAY
 }
 
 enum StoredImageKind {

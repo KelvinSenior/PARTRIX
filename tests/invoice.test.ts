@@ -11,8 +11,9 @@ vi.mock("@/services/audit", () => ({ logActivity: vi.fn() }));
 vi.mock("@/lib/permissions", () => ({ requirePermission: vi.fn() }));
 vi.mock("@/services/notification", () => ({ createNotification: vi.fn() }));
 vi.mock("@/services/images", () => ({ getStoredImage: vi.fn() }));
+vi.mock("@/services/plans", () => ({ getWorkspacePlan: vi.fn() }));
 
-import { generateInvoicePdfFromData, type InvoiceData } from "@/services/invoice";
+import { INVOICE_BRANDING_TEXT, generateInvoicePdfFromData, type InvoiceData } from "@/services/invoice";
 
 const booking: BookingDTO = {
   id: "booking-id",
@@ -71,6 +72,22 @@ const booking: BookingDTO = {
 };
 
 describe("booking invoice PDF", () => {
+  it("adds the Created with Partrix line only on Free-plan invoices", async () => {
+    const base: InvoiceData = {
+      booking,
+      payments: [],
+      settings: defaultSettings as unknown as SettingsDTO,
+      invoiceNumber: "INV-1",
+      issuedAt: new Date("2026-11-24T00:00:00.000Z"),
+    };
+
+    const free = (await generateInvoicePdfFromData({ ...base, branding: true })).toString("latin1");
+    const pro = (await generateInvoicePdfFromData({ ...base, branding: false })).toString("latin1");
+
+    expect(free).toContain(`(${INVOICE_BRANDING_TEXT})`);
+    expect(pro).not.toContain(INVOICE_BRANDING_TEXT);
+  });
+
   it("shows the gross item subtotal and combined item and booking discounts", async () => {
     const invoice: InvoiceData = {
       booking,

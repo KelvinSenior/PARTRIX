@@ -13,6 +13,8 @@ import AuditLogPanel from "@/components/settings/AuditLogPanel";
 import Pagination from "@/components/ui/Pagination";
 import { parsePageParams } from "@/lib/pagination";
 import { hasPermission } from "@/lib/rolePolicy";
+import PlanPanel from "@/components/settings/PlanPanel";
+import { getPlanUsage, getWorkspacePlan } from "@/services/plans";
 
 export default async function SettingsPage({ searchParams }: { searchParams: Promise<{ auditPage?: string }> }) {
   const user = await getCurrentTenantUser();
@@ -25,6 +27,10 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
   const canManageSettings = hasPermission(user.role, "settings:manage");
   const canManageMembers = hasPermission(user.role, "members:manage");
   const canReadAudit = hasPermission(user.role, "audit:read");
+  const [plan, usage] = await Promise.all([
+    getWorkspacePlan(user.organizationId!),
+    getPlanUsage(user.organizationId!, settings.localization.timeZone),
+  ]);
   const auditPage = canReadAudit
     ? await listActivityLogs(parsePageParams(await searchParams, { pageKey: "auditPage", defaultPageSize: 50 }))
     : null;
@@ -39,6 +45,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
           { id: "notifications", label: "Notifications" },
         ]
       : [{ id: "workspace", label: "Workspace" }]),
+    { id: "plan", label: "Plan & usage" },
     { id: "team", label: "Team" },
     ...(canReadAudit ? [{ id: "activity", label: "Activity log" }] : []),
   ];
@@ -59,6 +66,8 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
               <p className={`${appAlertInfo} mt-4`}>Only an administrator can change workspace settings.</p>
             </section>
           )}
+
+          <PlanPanel plan={plan} usage={usage} settings={settings} />
 
           <section id="team" aria-labelledby="team-heading" className={`${appCard} scroll-mt-24`}>
             <h2 id="team-heading" className={appSectionTitle}>Team</h2>

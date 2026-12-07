@@ -15,6 +15,7 @@ import type { BookingDTO } from "@/types/booking";
 import type { PaymentDTO } from "@/types/finance";
 import type { SettingsDTO } from "@/types/settings";
 import { buildPdf, drawImage, hexToRgb, line, margin, pageHeight, pageWidth, rect, text, wrap, type PdfImage } from "@/lib/pdf";
+import { getWorkspacePlan } from "@/services/plans";
 
 export type InvoiceData = {
   booking: BookingDTO;
@@ -24,6 +25,8 @@ export type InvoiceData = {
   issuedAt: Date;
   /** Uploaded logo bytes (StoredImage); legacy data-URL logos are read from settings. */
   logoBytes?: Buffer | null;
+  /** Free-plan invoices carry a small "Created with Partrix" line. */
+  branding?: boolean;
 };
 
 const maxLogoBytes = 5 * 1024 * 1024;
@@ -63,13 +66,16 @@ function buildInvoiceNumber(settings: SettingsDTO, booking: BookingDTO) {
   return `${settings.invoice.invoicePrefix}-${suffix}`;
 }
 
-function addFooter(content: string, settings: SettingsDTO, invoiceNumber: string, pageNumber: number) {
-  const footer = settings.invoice.invoiceFooter || "Thank you for choosing Partrix.";
+export const INVOICE_BRANDING_TEXT = "Created with Partrix - partrix.app";
+
+function addFooter(content: string, settings: SettingsDTO, invoiceNumber: string, pageNumber: number, branding = false) {
+  const footer = settings.invoice.invoiceFooter || "Thank you for your business.";
   return (
     content +
     line(margin, 42, pageWidth - margin, 42, "0.88 0.91 0.95", 0.5) +
     text(margin, 25, footer, 8, "F1", "0.35 0.39 0.45") +
-    text(pageWidth - 142, 25, `${invoiceNumber} / Page ${pageNumber}`, 8, "F1", "0.35 0.39 0.45")
+    text(pageWidth - 142, 25, `${invoiceNumber} / Page ${pageNumber}`, 8, "F1", "0.35 0.39 0.45") +
+    (branding ? text(margin, 12, INVOICE_BRANDING_TEXT, 6.5, "F1", "0.58 0.62 0.68") : "")
   );
 }
 
@@ -164,7 +170,7 @@ function buildInvoicePages(data: InvoiceData, logo: PdfImage | null) {
 
   booking.bookingItems.forEach((item, index) => {
     if (y < 150) {
-      pages.push(addFooter(content, settings, invoiceNumber, pages.length + 1));
+      pages.push(addFooter(content, settings, invoiceNumber, pages.length + 1, data.branding));
       content = "";
       y = pageHeight - 78;
       content += text(margin, y, `${invoiceNumber} - continued`, 12, "F2", "0.05 0.07 0.12");
@@ -216,7 +222,7 @@ function buildInvoicePages(data: InvoiceData, logo: PdfImage | null) {
     });
   }
 
-  pages.push(addFooter(content, settings, invoiceNumber, pages.length + 1));
+  pages.push(addFooter(content, settings, invoiceNumber, pages.length + 1, data.branding));
   return pages;
 }
 
@@ -241,6 +247,7 @@ export async function getInvoiceData(bookingId: string): Promise<InvoiceData | n
     payments,
     invoiceNumber: buildInvoiceNumber(settings, booking),
     issuedAt: new Date(),
+    branding: (await getWorkspacePlan(user.organizationId!)).features.invoiceBranding,
   };
 }
 
