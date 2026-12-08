@@ -21,7 +21,10 @@ function appOrigin(request: Request) {
   return `${proto}://${host}`;
 }
 
-/** Starts a Pro payment and returns the Paystack checkout page to open. */
+/**
+ * Starts a Pro payment. The page opens Paystack's checkout as a pop-up with the access code
+ * (staying inside Partrix, which matters for home-screen apps), or goes to the checkout URL as a fallback.
+ */
 export async function POST(request: Request) {
   const user = await getAuthenticatedUser();
   if (!user) return apiError("Authentication required.", 401);
@@ -38,7 +41,7 @@ export async function POST(request: Request) {
 
   try {
     const checkout = await startProCheckout(parsed.data.months as 1 | 3 | 6 | 12, `${appOrigin(request)}/api/billing/paystack/callback`);
-    return NextResponse.json({ authorizationUrl: checkout.authorizationUrl });
+    return NextResponse.json({ authorizationUrl: checkout.authorizationUrl, accessCode: checkout.accessCode, reference: checkout.reference });
   } catch (error) {
     if (error instanceof PaystackError) {
       console.error("[billing] Paystack checkout failed", error.message);

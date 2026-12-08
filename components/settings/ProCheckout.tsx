@@ -29,11 +29,56 @@ export default function ProCheckout({ quotes, extending }: { quotes: ProQuoteVie
       });
       const body = await response.json().catch(() => null);
       if (!response.ok || !body?.authorizationUrl) throw new Error(body?.message || "The payment could not be started.");
-      window.location.assign(body.authorizationUrl);
+      await openCheckout(body.accessCode, body.authorizationUrl);
     } catch (error) {
       toastError((error as Error).message);
       setBusy(false);
     }
+  }
+
+  /**
+   * Paystack's pop-up keeps the customer inside Partrix. That matters on iPhone home-screen
+   * apps, where leaving for another site opens a separate browser without the sign-in.
+   * If the pop-up can't load, fall back to Paystack's own page (which returns via the callback).
+   */
+  async function openCheckout(accessCode: string | undefined, authorizationUrl: string) {
+    let PaystackPop: (typeof import("@paystack/inline-js"))["default"] | null = null;
+    try {
+      if (accessCode) PaystackPop = (await import("@paystack/inline-js")).default;
+    } catch {
+      PaystackPop = null;
+    }
+    if (!PaystackPop || !accessCode) {
+      window.location.assign(authorizationUrl);
+      return;
+    }
+
+    new PaystackPop().resumeTransaction(accessCode, {
+      onSuccess: (transaction) => void finish(transaction.reference),
+      onCancel: () => setBusy(false),
+      onError: () => window.location.assign(authorizationUrl),
+    });
+  }
+
+  /** Confirms with our server (which checks with Paystack), then shows the result on this page. */
+  async function finish(reference: string) {
+    let billing = "pending";
+    try {
+      const response = await fetch("/api/billing/confirm", {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ reference }),
+      });
+      const body = await response.json().catch(() => null);
+      if (response.ok && body?.billing) billing = body.billing;
+    } catch {
+      /* the webhook will still confirm it; show "pending" */
+    }
+    const target = new URL(`/settings?billing=${encodeURIComponent(billing)}#plan`, window.location.href);
+    // Going to the exact same address only jumps to #plan; reload so the new plan shows.
+    if (target.href === window.location.href) window.location.reload();
+    else window.location.assign(target.href);
   }
 
   return (

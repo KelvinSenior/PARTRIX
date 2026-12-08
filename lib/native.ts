@@ -43,6 +43,18 @@ let prepared = false;
 let preparing: Promise<void> | null = null;
 let lastConsent: ConsentInfo | null = null;
 
+/**
+ * True when Partrix runs as an installed app: added to the home screen (iPhone or
+ * Android) or inside the Android app. Phones close these in the background often.
+ */
+export function isInstalledApp() {
+  if (typeof window === "undefined") return false;
+  const standalone =
+    window.matchMedia?.("(display-mode: standalone)").matches ||
+    (window.navigator as Navigator & { standalone?: boolean }).standalone === true;
+  return standalone || isNativeApp();
+}
+
 /** True inside the Partrix Android app. */
 export function isNativeApp() {
   if (typeof window === "undefined") return false;

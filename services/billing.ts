@@ -60,7 +60,7 @@ export async function startProCheckout(months: BillingMonths, callbackUrl: strin
       callbackUrl,
       metadata: { organizationId, planPaymentId: payment.id, months, product: "Partrix Pro" },
     });
-    return { authorizationUrl: checkout.authorization_url, reference };
+    return { authorizationUrl: checkout.authorization_url, accessCode: checkout.access_code, reference };
   } catch (error) {
     await prisma.planPayment.update({ where: { id: payment.id }, data: { status: "FAILED" } });
     throw error;

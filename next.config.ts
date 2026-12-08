@@ -10,10 +10,12 @@ const nextConfig: NextConfig = {
     root: projectRoot,
   },
   async headers() {
+    // Paystack's checkout opens as a pop-up frame from checkout.paystack.com (see components/settings/ProCheckout.tsx).
+    const paystack = "frame-src https://checkout.paystack.com; child-src https://checkout.paystack.com;";
     const cspHeader =
       env.NODE_ENV === "production"
-        ? "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self';"
-        : "default-src 'self' 'unsafe-inline' 'unsafe-eval' http://localhost:3000 ws://localhost:*; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https: http://localhost:*; font-src 'self' data:; connect-src 'self' ws://localhost:* http://localhost:*; frame-ancestors 'none'; base-uri 'self'; form-action 'self';";
+        ? `default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self' data:; connect-src 'self' https://api.paystack.co; ${paystack} frame-ancestors 'none'; base-uri 'self'; form-action 'self';`
+        : `default-src 'self' 'unsafe-inline' 'unsafe-eval' http://localhost:3000 ws://localhost:*; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https: http://localhost:*; font-src 'self' data:; connect-src 'self' ws://localhost:* http://localhost:* https://api.paystack.co; ${paystack} frame-ancestors 'none'; base-uri 'self'; form-action 'self';`;
 
     return [
       {
@@ -30,7 +32,7 @@ const nextConfig: NextConfig = {
           // Feature policy / Permissions policy
           {
             key: "Permissions-Policy",
-            value: "geolocation=(), microphone=(), camera=(), payment=(), usb=(), magnetometer=(), gyroscope=(), accelerometer=()",
+            value: 'geolocation=(), microphone=(), camera=(), payment=(self "https://checkout.paystack.com"), usb=(), magnetometer=(), gyroscope=(), accelerometer=()',
           },
           // Content Security Policy
           { key: "Content-Security-Policy", value: cspHeader },

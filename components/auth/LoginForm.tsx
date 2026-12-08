@@ -5,16 +5,17 @@ import Link from "next/link";
 import { Lock, Mail } from "lucide-react";
 import AuthInput from "@/components/auth/AuthInput";
 import AuthPrimaryButton from "@/components/auth/AuthPrimaryButton";
-import { isNativeApp } from "@/lib/native";
+import { isInstalledApp } from "@/lib/native";
 
 export default function LoginForm({ initialError, notice }: { initialError?: string; notice?: string }) {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(initialError ?? null);
   const [remember, setRemember] = useState(false);
 
-  // Android closes background apps often; in the app, stay signed in unless the person opts out.
+  // Phones close installed apps (home screen, Android app) in the background, which ends a
+  // browser-session sign-in. There, stay signed in unless the person opts out.
   useEffect(() => {
-    if (isNativeApp()) setRemember(true);
+    if (isInstalledApp()) setRemember(true);
   }, []);
 
   return (
