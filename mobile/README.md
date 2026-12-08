@@ -100,6 +100,8 @@ The package name `app.partrix.mobile` is permanent once the app is uploaded.
 
 ## Play Console checklist
 
+Store text, form answers and images: see [store/LISTING.md](store/LISTING.md) (`node store/build.mjs` rebuilds the images).
+
 - [ ] The web app is live on its final HTTPS domain, and `PARTRIX_APP_URL` (default `https://partrix.app`) matches it.
 - [ ] Developer account (US$25 one-time). New personal accounts must run a **closed test with at least 12 testers
       for 14 days in a row** before applying for production. Check the current rule in Play Console.
