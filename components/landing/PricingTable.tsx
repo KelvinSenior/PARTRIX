@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ArrowRight, Check, Minus, Sparkles } from "lucide-react";
 import ProPrice from "@/components/plans/ProPrice";
+import { formatProPrice } from "@/lib/plans";
 
 const freeFeatures = [
   "Bookings, calendar and availability checks",
@@ -44,7 +45,7 @@ export default function PricingTable() {
           <h3 className="text-lg font-semibold text-[#0B1020]">Free</h3>
           <p className="mt-1 text-sm text-slate-600">Everything a small rental business needs to get organised.</p>
           <p className="mt-6 flex items-baseline gap-2">
-            <span className="text-4xl font-semibold tracking-tight text-[#0B1020]">GH₵0</span>
+            <span className="text-4xl font-semibold tracking-tight text-[#0B1020]">{formatProPrice(0)}</span>
             <span className="text-sm text-slate-500">forever</span>
           </p>
           <Link

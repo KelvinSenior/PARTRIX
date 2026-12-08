@@ -130,7 +130,7 @@ const structuredData = {
   description:
     "Partrix helps rental businesses manage bookings, inventory, customers, payments, deliveries and returns from one place.",
   offers: [
-    { "@type": "Offer", price: "0", priceCurrency: "GHS", name: "Free plan" },
+    { "@type": "Offer", price: "0", priceCurrency: PRO_PRICE.currency, name: "Free plan" },
     { "@type": "Offer", price: String(PRO_PRICE.launch), priceCurrency: PRO_PRICE.currency, name: "Pro plan (monthly, launch price)" },
   ],
 };
