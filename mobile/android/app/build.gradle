@@ -76,7 +76,7 @@ tasks.matching { it.name == "preReleaseBuild" }.configureEach {
         def localUrl = capConfig.exists() && capConfig.text.contains('"url": "http://')
         def cleartext = securityConfig.exists() && securityConfig.text.contains('cleartextTrafficPermitted="true"')
         if (localUrl || cleartext) {
-            throw new org.gradle.api.GradleException("Release build blocked: the app is still set up for local testing. Run `npm run sync` in mobile/ first.")
+            throw new IllegalStateException("Release build blocked: the app is still set up for local testing. Run `npm run sync` in mobile/ first.")
         }
     }
 }
