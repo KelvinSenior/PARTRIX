@@ -13,6 +13,7 @@ import PaymentForm from "@/components/dashboard/PaymentForm";
 import ExpenseForm from "@/components/dashboard/ExpenseForm";
 import { getFinanceSummary, listPaymentsPage, listExpensesPage, getCustomerDebts } from "@/services/finance";
 import Pagination from "@/components/ui/Pagination";
+import FileDownloadLink from "@/components/ui/FileDownloadLink";
 import { parsePageParams, toPaginated } from "@/lib/pagination";
 import { getOrganizationSettings } from "@/services/settings";
 import { appBtnSecondary, appCard, appMuted, appSectionTitle, appTable, appTableWrap, appTd, appTh, appTr } from "@/lib/appStyles";
@@ -74,19 +75,19 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
           canSeeReports ? (
             <>
               {canReadFinance ? (
-                <a href={`/api/finance/report-pdf${query}`} className={appBtnSecondary}>
+                <FileDownloadLink href={`/api/finance/report-pdf${query}`} className={appBtnSecondary}>
                   <FileText className="h-4 w-4" aria-hidden /> PDF report
-                </a>
+                </FileDownloadLink>
               ) : null}
               {canReadFinance ? (
-                <a href={`/api/payments/export${query}`} className={appBtnSecondary}>
+                <FileDownloadLink href={`/api/payments/export${query}`} className={appBtnSecondary}>
                   <FileDown className="h-4 w-4" aria-hidden /> Payments CSV
-                </a>
+                </FileDownloadLink>
               ) : null}
               {canReadExpenses ? (
-                <a href={`/api/expenses/export${query}`} className={appBtnSecondary}>
+                <FileDownloadLink href={`/api/expenses/export${query}`} className={appBtnSecondary}>
                   <FileDown className="h-4 w-4" aria-hidden /> Expenses CSV
-                </a>
+                </FileDownloadLink>
               ) : null}
             </>
           ) : null

@@ -8,7 +8,8 @@ import Modal from "@/components/ui/Modal";
 import { toastError, toastSuccess } from "@/components/ui/Toast";
 import ProBenefits from "@/components/plans/ProBenefits";
 import { PRO_PRICE, formatProPrice } from "@/lib/plans";
-import { isNativeApp, showInterstitialIfDue } from "@/lib/native";
+import { isInstalledApp, isNativeApp, showInterstitialIfDue } from "@/lib/native";
+import FileDownloadLink from "@/components/ui/FileDownloadLink";
 
 const PROMO_KEY = "partrix-invoice-promo-shown";
 
@@ -34,6 +35,8 @@ export default function InvoiceActions({ bookingId, customerEmail, showPromo = f
       void showInterstitialIfDue();
       return;
     }
+    // Home-screen web apps get the phone's share sheet instead; don't stack a note on top of it.
+    if (isInstalledApp()) return;
     try {
       if (sessionStorage.getItem(PROMO_KEY)) return;
       sessionStorage.setItem(PROMO_KEY, "1");
@@ -80,17 +83,10 @@ export default function InvoiceActions({ bookingId, customerEmail, showPromo = f
       </div>
 
       <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-1 2xl:grid-cols-2">
-        <a
-          href={`/api/bookings/${bookingId}/invoice`}
-          download
-          target="_blank"
-          rel="noopener noreferrer"
-          onClick={handleDownload}
-          className={`${appBtnSecondary} w-full`}
-        >
+        <FileDownloadLink href={`/api/bookings/${bookingId}/invoice`} newTab onClick={handleDownload} className={`${appBtnSecondary} w-full`}>
           <Download className="h-4 w-4" aria-hidden />
           Download PDF
-        </a>
+        </FileDownloadLink>
         <button type="button" onClick={() => setOpen(true)} className={`${appBtnPrimary} w-full`}>
           <Mail className="h-4 w-4" aria-hidden />
           Send invoice
