@@ -26,6 +26,7 @@ import PartrixLogo from "@/components/brand/PartrixLogo";
 import { BrowserFrame, PhoneFrame, ScreenshotCrop } from "@/components/landing/DeviceFrame";
 import PricingTable from "@/components/landing/PricingTable";
 import Faq, { faqs } from "@/components/landing/Faq";
+import { PRO_PRICE } from "@/lib/plans";
 
 const navigation = [
   { label: "Features", href: "#features" },
@@ -128,7 +129,10 @@ const structuredData = {
   operatingSystem: "Web, Android",
   description:
     "Partrix helps rental businesses manage bookings, inventory, customers, payments, deliveries and returns from one place.",
-  offers: { "@type": "Offer", price: "0", priceCurrency: "GHS", name: "Free plan" },
+  offers: [
+    { "@type": "Offer", price: "0", priceCurrency: "GHS", name: "Free plan" },
+    { "@type": "Offer", price: String(PRO_PRICE.launch), priceCurrency: PRO_PRICE.currency, name: "Pro plan (monthly, launch price)" },
+  ],
 };
 
 const faqStructuredData = {

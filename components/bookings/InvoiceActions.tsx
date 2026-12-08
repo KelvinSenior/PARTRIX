@@ -7,6 +7,8 @@ import { appBtnPrimary, appBtnSecondary, appCard, appInput, appLabel, appTextare
 import Modal from "@/components/ui/Modal";
 import { toastError, toastSuccess } from "@/components/ui/Toast";
 import ProBenefits from "@/components/plans/ProBenefits";
+import { PRO_PRICE, formatProPrice } from "@/lib/plans";
+import { isNativeApp, showInterstitialIfDue } from "@/lib/native";
 
 const PROMO_KEY = "partrix-invoice-promo-shown";
 
@@ -27,6 +29,11 @@ export default function InvoiceActions({ bookingId, customerEmail, showPromo = f
   // The download itself is never delayed: the link works as normal and the note opens alongside it.
   function handleDownload() {
     if (!showPromo) return;
+    if (isNativeApp()) {
+      // Android app: the download runs natively; Free workspaces may see an ad (rate limited), never a web upgrade prompt.
+      void showInterstitialIfDue();
+      return;
+    }
     try {
       if (sessionStorage.getItem(PROMO_KEY)) return;
       sessionStorage.setItem(PROMO_KEY, "1");
@@ -127,7 +134,7 @@ export default function InvoiceActions({ bookingId, customerEmail, showPromo = f
         <div className="rounded-xl border border-cyan-200 bg-cyan-50 p-4 dark:border-cyan-400/30 dark:bg-cyan-500/10">
           <p className="flex items-center gap-2 text-sm font-semibold text-cyan-900 dark:text-cyan-100">
             <Sparkles className="h-4 w-4" aria-hidden />
-            Partrix Pro is coming soon
+            {`Partrix Pro: ${formatProPrice(PRO_PRICE.launch)} / ${PRO_PRICE.period} launch price`}
           </p>
           <div className="mt-3">
             <ProBenefits />

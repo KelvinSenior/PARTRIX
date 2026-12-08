@@ -27,7 +27,7 @@ vi.mock("@/services/settings", () => ({ getOrganizationSettings }));
 vi.mock("@/services/audit", () => ({ logActivity: vi.fn() }));
 vi.mock("@/services/notification", () => ({ createNotification: vi.fn() }));
 
-import { getFinanceSummary, recordExpense, recordPayment } from "@/services/finance";
+import { getFinanceSummary, iterateExpenses, iteratePayments, recordExpense, recordPayment } from "@/services/finance";
 
 const decimal = (value: number) => ({ toNumber: () => value, toString: () => value.toFixed(2) });
 
@@ -138,5 +138,37 @@ describe("financial tenant isolation", () => {
       totals: { revenue: 0, expenses: 0, profit: 0, outstanding: 0 },
       monthly: [],
     });
+  });
+});
+
+describe("finance exports", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    requirePermission.mockResolvedValue({ id: "user-a", role: "ADMIN", organizationId: "org-a" });
+    prisma.payment.findMany.mockResolvedValue([]);
+    prisma.expense.findMany.mockResolvedValue([]);
+  });
+
+  // Regression: the check used to run lazily, after the CSV response had started
+  // streaming, when the session cookie can no longer be read.
+  it("checks access before the stream is consumed", async () => {
+    const payments = await iteratePayments();
+    const expenses = await iterateExpenses();
+    expect(requirePermission).toHaveBeenCalledWith("finance:read");
+    expect(requirePermission).toHaveBeenCalledWith("expenses:read");
+    expect(prisma.payment.findMany).not.toHaveBeenCalled();
+
+    const rows = [];
+    for await (const row of payments) rows.push(row);
+    for await (const row of expenses) rows.push(row);
+    expect(rows).toEqual([]);
+    expect(prisma.payment.findMany.mock.calls[0][0].where).toMatchObject({ organizationId: "org-a" });
+    expect(prisma.expense.findMany.mock.calls[0][0].where).toMatchObject({ organizationId: "org-a" });
+  });
+
+  it("fails before streaming when access is denied", async () => {
+    requirePermission.mockRejectedValueOnce(new Error("Forbidden"));
+    await expect(iteratePayments()).rejects.toThrow("Forbidden");
+    expect(prisma.payment.findMany).not.toHaveBeenCalled();
   });
 });

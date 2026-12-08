@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { env } from "@/lib/env";
+import { isNativeAppUserAgent } from "@/lib/nativeApp";
 
 /**
  * Applies request-boundary headers and HTTPS redirects.
@@ -14,6 +15,12 @@ export function proxy(request: NextRequest) {
     const secureUrl = new URL(request.url);
     secureUrl.protocol = "https:";
     return NextResponse.redirect(secureUrl);
+  }
+
+  // The Android app opens the product, not the marketing page (which lists prices; see lib/nativeApp.ts).
+  if (pathname === "/" && isNativeAppUserAgent(request.headers.get("user-agent"))) {
+    // Middleware must redirect to an absolute URL; request.url here keeps the address the app used.
+    return NextResponse.redirect(new URL("/dashboard", request.url));
   }
 
   const response = NextResponse.next();
@@ -44,6 +51,7 @@ export function proxy(request: NextRequest) {
 
 export const config = {
   matcher: [
+    "/",
     "/api/:path*",
     "/dashboard/:path*",
     "/inventory/:path*",

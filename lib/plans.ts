@@ -14,6 +14,25 @@ export const PLAN_LIMITS: Record<PlanId, Record<LimitKind, number | null>> = {
   PRO: { members: null, inventoryItems: null, bookingsPerMonth: null },
 };
 
+/**
+ * Pro pricing shown on the landing page and in Settings. `regular` is the price
+ * new customers pay after the launch offer ends, so the struck-through figure
+ * is a real price, not an invented one. Keep both honest if they change.
+ */
+export const PRO_PRICE = {
+  launch: 37,
+  regular: 59,
+  currency: "USD",
+  symbol: "$",
+  period: "month",
+} as const;
+
+export const PRO_SAVING_PERCENT = Math.round((1 - PRO_PRICE.launch / PRO_PRICE.regular) * 100);
+
+export function formatProPrice(amount: number) {
+  return `${PRO_PRICE.symbol}${amount}`;
+}
+
 export const LIMIT_LABELS: Record<LimitKind, { label: string; noun: string }> = {
   members: { label: "Team members", noun: "team members (including pending invitations)" },
   inventoryItems: { label: "Inventory items", noun: "inventory items" },

@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { ArrowRight, Check, Minus, Sparkles } from "lucide-react";
+import ProPrice from "@/components/plans/ProPrice";
 
 const freeFeatures = [
   "Bookings, calendar and availability checks",
@@ -69,15 +70,15 @@ export default function PricingTable() {
             <h3 className="text-lg font-semibold">Pro</h3>
             <span className="inline-flex items-center gap-1.5 rounded-full bg-cyan-400/15 px-3 py-1 text-xs font-semibold text-cyan-200 ring-1 ring-inset ring-cyan-300/30">
               <Sparkles className="h-3.5 w-3.5" aria-hidden />
-              Coming soon
+              Launch offer
             </span>
           </div>
           <p className="relative mt-1 text-sm text-slate-300">For growing teams that want no limits and a cleaner look.</p>
-          <p className="relative mt-6 flex items-baseline gap-2">
-            <span className="text-4xl font-semibold tracking-tight">Price soon</span>
-          </p>
+          <div className="relative mt-6">
+            <ProPrice dark />
+          </div>
           <span className="relative mt-6 inline-flex min-h-12 items-center justify-center rounded-lg border border-white/15 bg-white/5 px-5 text-sm font-semibold text-slate-200">
-            Available after launch
+            Upgrades open soon
           </span>
           <ul className="relative mt-7 space-y-3 border-t border-white/10 pt-6">
             {proFeatures.map((feature) => (
@@ -113,7 +114,7 @@ export default function PricingTable() {
       </div>
 
       <p className="mx-auto mt-6 max-w-2xl text-center text-sm text-slate-500">
-        Early access: every feature is free today, with no limits. Plan limits apply once Pro launches, and you&apos;ll hear from us first.
+        Early access: every feature is free today, with no limits. Pro upgrades and Free plan limits start together, and you&apos;ll hear from us first.
       </p>
     </div>
   );

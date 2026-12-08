@@ -1,15 +1,12 @@
-import { NextResponse } from "next/server";
 import { registerUser } from "@/services/auth";
 import { signupPayloadSchema } from "@/lib/authValidation";
 import { consumeRateLimit, getRequestIp, rateLimitPolicies } from "@/lib/rateLimiter";
 import { DomainError } from "@/lib/domainErrors";
 import { attachSessionCookie } from "@/lib/session";
+import { relativeRedirect } from "@/lib/redirect";
 
-function redirectWithError(request: Request, message: string, invitationToken?: string | null) {
-  const url = new URL("/signup", request.url);
-  url.searchParams.set("error", message);
-  if (invitationToken) url.searchParams.set("invite", invitationToken);
-  return NextResponse.redirect(url, { status: 303 });
+function redirectWithError(_request: Request, message: string, invitationToken?: string | null) {
+  return relativeRedirect("/signup", { error: message, invite: invitationToken });
 }
 
 export async function POST(request: Request) {
@@ -36,7 +33,7 @@ export async function POST(request: Request) {
 
   try {
     const user = await registerUser(parsed.data);
-    const response = NextResponse.redirect(new URL("/dashboard", request.url), { status: 303 });
+    const response = relativeRedirect("/dashboard");
     return attachSessionCookie(response, user);
   } catch (error) {
     if (!(error instanceof DomainError)) console.error("[auth] Signup failed unexpectedly", error);

@@ -1,14 +1,12 @@
-import { NextResponse } from "next/server";
 import { authenticateUser } from "@/services/auth";
 import { loginPayloadSchema } from "@/lib/authValidation";
 import { consumeRateLimits, getRequestIp, rateLimitPolicies } from "@/lib/rateLimiter";
 import { DomainError } from "@/lib/domainErrors";
 import { attachSessionCookie } from "@/lib/session";
+import { relativeRedirect } from "@/lib/redirect";
 
-function redirectWithError(request: Request, message: string) {
-  const url = new URL("/login", request.url);
-  url.searchParams.set("error", message);
-  return NextResponse.redirect(url, { status: 303 });
+function redirectWithError(_request: Request, message: string) {
+  return relativeRedirect("/login", { error: message });
 }
 
 export async function POST(request: Request) {
@@ -37,7 +35,7 @@ export async function POST(request: Request) {
 
   try {
     const user = await authenticateUser(parsed.data.email, parsed.data.password);
-    const response = NextResponse.redirect(new URL("/dashboard", request.url), { status: 303 });
+    const response = relativeRedirect("/dashboard");
     return attachSessionCookie(response, user, { remember: parsed.data.remember });
   } catch (error) {
     if (!(error instanceof DomainError)) console.error("[auth] Login failed unexpectedly", error);

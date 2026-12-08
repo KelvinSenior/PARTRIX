@@ -6,10 +6,11 @@ import type { PlanUsage, WorkspacePlanInfo } from "@/services/plans";
 import type { SettingsDTO } from "@/types/settings";
 import StatusBadge from "@/components/ui/StatusBadge";
 import ProBenefits from "@/components/plans/ProBenefits";
+import ProPrice from "@/components/plans/ProPrice";
 
 const order: LimitKind[] = ["members", "inventoryItems", "bookingsPerMonth"];
 
-function UsageRow({ kind, used, max, enforced }: { kind: LimitKind; used: number; max: number | null; enforced: boolean }) {
+function UsageRow({ kind, used, max, enforced, native }: { kind: LimitKind; used: number; max: number | null; enforced: boolean; native: boolean }) {
   const ratio = max ? Math.min(used / max, 1) : 0;
   const atLimit = max !== null && used >= max;
   const near = max !== null && !atLimit && ratio >= 0.8;
@@ -38,14 +39,29 @@ function UsageRow({ kind, used, max, enforced }: { kind: LimitKind; used: number
       ) : null}
       {atLimit ? (
         <p className="mt-1.5 text-xs text-rose-700 dark:text-rose-300">
-          {enforced ? "Limit reached. Upgrade to Pro to add more." : "At the Free limit. This will be enforced once Pro launches."}
+          {enforced
+            ? native
+              ? "Limit reached on the Free plan."
+              : "Limit reached. Upgrade to Pro to add more."
+            : "At the Free limit. This will be enforced once Pro upgrades open."}
         </p>
       ) : null}
     </div>
   );
 }
 
-export default function PlanPanel({ plan, usage, settings }: { plan: WorkspacePlanInfo; usage: PlanUsage; settings: SettingsDTO }) {
+export default function PlanPanel({
+  plan,
+  usage,
+  settings,
+  native = false,
+}: {
+  plan: WorkspacePlanInfo;
+  usage: PlanUsage;
+  settings: SettingsDTO;
+  /** In the Android app: no prices or upgrade prompts (Google Play Billing rules). */
+  native?: boolean;
+}) {
   const isPro = plan.plan === "PRO";
   const expiredPro = plan.storedPlan === "PRO" && !isPro;
 
@@ -67,31 +83,33 @@ export default function PlanPanel({ plan, usage, settings }: { plan: WorkspacePl
         <p className="mt-4 text-sm text-amber-800 dark:text-amber-200">Your Pro plan ended on {formatDate(plan.expiresAt, settings)}. You&apos;re on Free now.</p>
       ) : null}
 
-      <div className="mt-5 grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
+      <div className={`mt-5 grid gap-6 ${!isPro && !native ? "lg:grid-cols-[minmax(0,1fr)_320px]" : ""}`}>
         <div className="space-y-5">
           {order.map((kind) => (
-            <UsageRow key={kind} kind={kind} used={usage[kind].used} max={usage[kind].max} enforced={plan.limitsEnforced} />
+            <UsageRow key={kind} kind={kind} used={usage[kind].used} max={usage[kind].max} enforced={plan.limitsEnforced} native={native} />
           ))}
           {!isPro && !plan.limitsEnforced ? (
             <p className="text-xs text-slate-500 dark:text-slate-400">
-              {`Early access: nothing is blocked today. Free limits (${PLAN_LIMITS.FREE.members} members, ${PLAN_LIMITS.FREE.inventoryItems} items, ${PLAN_LIMITS.FREE.bookingsPerMonth} bookings a month) apply once Pro launches, and you'll be told first.`}
+              {`Early access: nothing is blocked today. Free limits (${PLAN_LIMITS.FREE.members} members, ${PLAN_LIMITS.FREE.inventoryItems} items, ${PLAN_LIMITS.FREE.bookingsPerMonth} bookings a month) apply ${native ? "later" : "once Pro upgrades open"}, and you'll be told first.`}
             </p>
           ) : null}
         </div>
 
-        {!isPro ? (
+        {!isPro && !native ? (
           <div className="relative overflow-hidden rounded-xl bg-[#0B1020] p-5 text-white">
             <div aria-hidden className="pointer-events-none absolute -right-10 -top-12 h-32 w-32 rounded-full bg-cyan-500/30 blur-2xl" />
             <p className="relative flex items-center gap-2 text-sm font-semibold">
               <Sparkles className="h-4 w-4 text-cyan-300" aria-hidden />
               Partrix Pro
             </p>
-            <p className="relative mt-1 text-xs text-slate-300">Price announced soon.</p>
+            <div className="relative mt-3">
+              <ProPrice size="sm" dark />
+            </div>
             <div className="relative mt-4">
               <ProBenefits dark />
             </div>
             <span className="relative mt-5 inline-flex min-h-10 w-full items-center justify-center rounded-xl border border-white/15 bg-white/5 px-4 text-sm font-semibold text-slate-200">
-              Upgrade coming soon
+              Upgrades open soon
             </span>
           </div>
         ) : null}

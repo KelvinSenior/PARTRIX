@@ -17,6 +17,7 @@ import PlanPanel from "@/components/settings/PlanPanel";
 import DeleteWorkspaceCard from "@/components/account/DeleteWorkspaceCard";
 import { getDeletionOptions } from "@/services/accountDeletion";
 import { getPlanUsage, getWorkspacePlan } from "@/services/plans";
+import { isNativeAppRequest } from "@/lib/nativeAppServer";
 
 export default async function SettingsPage({ searchParams }: { searchParams: Promise<{ auditPage?: string }> }) {
   const user = await getCurrentTenantUser();
@@ -29,10 +30,11 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
   const canManageSettings = hasPermission(user.role, "settings:manage");
   const canManageMembers = hasPermission(user.role, "members:manage");
   const canReadAudit = hasPermission(user.role, "audit:read");
-  const [plan, usage, deletion] = await Promise.all([
+  const [plan, usage, deletion, native] = await Promise.all([
     getWorkspacePlan(user.organizationId!),
     getPlanUsage(user.organizationId!, settings.localization.timeZone),
     getDeletionOptions(user.id),
+    isNativeAppRequest(),
   ]);
   const auditPage = canReadAudit
     ? await listActivityLogs(parsePageParams(await searchParams, { pageKey: "auditPage", defaultPageSize: 50 }))
@@ -71,7 +73,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
             </section>
           )}
 
-          <PlanPanel plan={plan} usage={usage} settings={settings} />
+          <PlanPanel plan={plan} usage={usage} settings={settings} native={native} />
 
           <section id="team" aria-labelledby="team-heading" className={`${appCard} scroll-mt-24`}>
             <h2 id="team-heading" className={appSectionTitle}>Team</h2>

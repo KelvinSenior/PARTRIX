@@ -1,14 +1,21 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Lock, Mail } from "lucide-react";
 import AuthInput from "@/components/auth/AuthInput";
 import AuthPrimaryButton from "@/components/auth/AuthPrimaryButton";
+import { isNativeApp } from "@/lib/native";
 
 export default function LoginForm({ initialError, notice }: { initialError?: string; notice?: string }) {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(initialError ?? null);
+  const [remember, setRemember] = useState(false);
+
+  // Android closes background apps often; in the app, stay signed in unless the person opts out.
+  useEffect(() => {
+    if (isNativeApp()) setRemember(true);
+  }, []);
 
   return (
     <form
@@ -55,6 +62,8 @@ export default function LoginForm({ initialError, notice }: { initialError?: str
           <input
             type="checkbox"
             name="remember"
+            checked={remember}
+            onChange={(event) => setRemember(event.target.checked)}
             className="h-4 w-4 rounded border-slate-300 accent-cyan-600"
           />
           Remember me

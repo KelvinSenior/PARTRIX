@@ -15,8 +15,10 @@ export async function GET(request: Request) {
   const range = parseFinanceDateRange(url.searchParams.get("start"), url.searchParams.get("end"));
   if (!range.success) return apiError("Invalid date range.", 400, { fields: range.error.flatten().fieldErrors });
 
+  // Resolve access before streaming starts (see iteratePayments).
+  const payments = await iteratePayments(range.start, range.end);
   async function* rows() {
-    for await (const p of iteratePayments(range.start, range.end)) {
+    for await (const p of payments) {
       yield [p.id, p.bookingId ?? "", p.bookingNumber ?? "", p.customerName ?? "", p.amount.toFixed(2), p.type, p.method, p.status, p.transactionReference ?? "", p.processedAt ?? "", p.notes ?? "", p.createdAt];
     }
   }

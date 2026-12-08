@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Sparkles, X } from "lucide-react";
+import { PRO_PRICE, formatProPrice } from "@/lib/plans";
 
 const DISMISS_KEY = "partrix-go-pro-dismissed-until";
 const DISMISS_DAYS = 7;
@@ -46,7 +47,7 @@ export default function GoProCard() {
         <Sparkles className="h-4 w-4 text-cyan-300" aria-hidden />
         Partrix Pro
       </p>
-      <p className="relative mt-1 pr-4 text-xs leading-5 text-slate-300">No promotions, unbranded invoices and no limits. Coming soon.</p>
+      <p className="relative mt-1 pr-4 text-xs leading-5 text-slate-300">{`No promotions, unbranded invoices and no limits. ${formatProPrice(PRO_PRICE.launch)} / ${PRO_PRICE.period} at launch.`}</p>
       <Link href="/settings#plan" className="relative mt-2.5 inline-flex text-xs font-semibold text-cyan-300 hover:text-cyan-200">
         See plans →
       </Link>

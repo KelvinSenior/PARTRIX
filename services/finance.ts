@@ -274,10 +274,15 @@ export async function listPaymentsPage(start: Date | undefined, end: Date | unde
 }
 
 /** Streams every payment in the range in batches, for CSV export. */
-export async function* iteratePayments(start?: Date, end?: Date) {
+/**
+ * Checks access now, then returns a stream of payments in batches. The check must run
+ * before the response starts streaming: request data (the session cookie) is only
+ * readable while the request is being handled.
+ */
+export async function iteratePayments(start?: Date, end?: Date): Promise<AsyncGenerator<PaymentDTO>> {
   const user = await requirePermission("finance:read");
   const where = paymentWhere(user.organizationId!, start, end);
-  yield* iterateInBatches(async (skip, take) => {
+  return iterateInBatches(async (skip, take) => {
     const rows = await prisma.payment.findMany({
       where,
       orderBy: [{ processedAt: "desc" }, { id: "asc" }],
@@ -379,10 +384,15 @@ export async function listExpensesPage(start: Date | undefined, end: Date | unde
 }
 
 /** Streams every expense in the range in batches, for CSV export. */
-export async function* iterateExpenses(start?: Date, end?: Date) {
+/**
+ * Checks access now, then returns a stream of expenses in batches. The check must run
+ * before the response starts streaming: request data (the session cookie) is only
+ * readable while the request is being handled.
+ */
+export async function iterateExpenses(start?: Date, end?: Date): Promise<AsyncGenerator<ExpenseDTO>> {
   const user = await requirePermission("expenses:read");
   const where = expenseWhere(user.organizationId!, start, end);
-  yield* iterateInBatches(async (skip, take) => {
+  return iterateInBatches(async (skip, take) => {
     const rows = await prisma.expense.findMany({ where, orderBy: [{ incurredAt: "desc" }, { id: "asc" }], skip, take });
     return rows.map(serializeExpense);
   });

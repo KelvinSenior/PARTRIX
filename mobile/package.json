@@ -1,0 +1,25 @@
+{
+  "name": "partrix-mobile",
+  "version": "1.0.0",
+  "description": "Partrix Android app (Capacitor shell around the hosted web app)",
+  "scripts": {
+    "prepare-www": "node scripts/prepare-www.mjs",
+    "sync": "npm run prepare-www && cap sync android",
+    "assets": "node scripts/make-assets.mjs && capacitor-assets generate --android --iconBackgroundColor \"#050816\" --iconBackgroundColorDark \"#050816\" --splashBackgroundColor \"#050816\" --splashBackgroundColorDark \"#050816\"",
+    "open": "cap open android"
+  },
+  "keywords": [],
+  "type": "commonjs",
+  "dependencies": {
+    "@capacitor-community/admob": "^9.0.0",
+    "@capacitor/android": "^9.1.1",
+    "@capacitor/app": "^9.0.2",
+    "@capacitor/core": "^9.1.1",
+    "@capacitor/splash-screen": "^9.0.2"
+  },
+  "devDependencies": {
+    "@capacitor/assets": "^4.0.0",
+    "@capacitor/cli": "^9.1.1"
+  },
+  "private": true
+}

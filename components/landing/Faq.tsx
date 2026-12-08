@@ -1,4 +1,5 @@
 import { Plus } from "lucide-react";
+import { PRO_PRICE, formatProPrice } from "@/lib/plans";
 
 export const faqs = [
   {
@@ -9,7 +10,7 @@ export const faqs = [
   {
     question: "What will Pro add?",
     answer:
-      "Pro removes Partrix promotions and the small \"Created with Partrix\" line on invoices, and lifts the Free plan limits on team members, inventory items and monthly bookings. Pricing will be announced before Pro launches.",
+      `Pro removes Partrix promotions and the small "Created with Partrix" line on invoices, and lifts the Free plan limits on team members, inventory items and monthly bookings. Pro is ${formatProPrice(PRO_PRICE.launch)} a ${PRO_PRICE.period} at launch, down from the regular ${formatProPrice(PRO_PRICE.regular)}.`,
   },
   {
     question: "Can I record mobile money payments?",

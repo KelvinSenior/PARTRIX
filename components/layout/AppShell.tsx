@@ -7,6 +7,8 @@ import { appShell } from "@/lib/appStyles";
 import { getLogoSrc } from "@/lib/branding";
 import { getOrganizationSettings } from "@/services/settings";
 import { getWorkspacePlan } from "@/services/plans";
+import { isNativeAppRequest } from "@/lib/nativeAppServer";
+import NativeAdsStarter from "@/components/native/NativeAdsStarter";
 
 type AppShellProps = {
   user: SessionUser;
@@ -23,8 +25,8 @@ async function getWorkspaceIdentity() {
   }
 }
 
-/** Whether to show Pro promotions. Fails closed (no promotion) if the plan can't be read. */
-async function getShowPromo(organizationId: string | null | undefined) {
+/** Whether the workspace is on Free (promotions on the web, ads in the app). Fails closed if the plan cannot be read. */
+async function getIsFree(organizationId: string | null | undefined) {
   if (!organizationId) return false;
   try {
     return (await getWorkspacePlan(organizationId)).features.showPromotions;
@@ -34,7 +36,13 @@ async function getShowPromo(organizationId: string | null | undefined) {
 }
 
 export default async function AppShell({ user, children }: AppShellProps) {
-  const [{ businessName, logoSrc }, showPromo] = await Promise.all([getWorkspaceIdentity(), getShowPromo(user.organizationId)]);
+  const [{ businessName, logoSrc }, isFree, native] = await Promise.all([
+    getWorkspaceIdentity(),
+    getIsFree(user.organizationId),
+    isNativeAppRequest(),
+  ]);
+  // The Android app shows no web upgrade prompts (Play Billing rules); Free workspaces see ads there instead.
+  const showPromo = isFree && !native;
 
   return (
     // The root layout pads every page; the app shell is full-bleed, so cancel that padding.
@@ -50,6 +58,7 @@ export default async function AppShell({ user, children }: AppShellProps) {
         </main>
       </div>
       <BottomNav role={user.role} />
+      <NativeAdsStarter enabled={isFree && native} />
     </div>
   );
 }

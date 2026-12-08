@@ -7,6 +7,19 @@ import LogoutButton from "@/components/auth/LogoutButton";
 import { appBtnSecondary, appCard } from "@/lib/appStyles";
 import DeleteAccountCard from "@/components/account/DeleteAccountCard";
 import { getDeletionOptions } from "@/services/accountDeletion";
+import { getWorkspacePlan } from "@/services/plans";
+import { isNativeAppRequest } from "@/lib/nativeAppServer";
+import AdPrivacyChoices from "@/components/native/AdPrivacyChoices";
+
+/** Free workspaces in the Android app see ads, so they get an ad-consent entry point. Fails closed. */
+async function getAdsEnabled(organizationId: string | null | undefined) {
+  if (!organizationId || !(await isNativeAppRequest())) return false;
+  try {
+    return (await getWorkspacePlan(organizationId)).features.showPromotions;
+  } catch {
+    return false;
+  }
+}
 
 export default async function ProfilePage() {
   const user = await getCurrentTenantUser();
@@ -15,7 +28,7 @@ export default async function ProfilePage() {
     redirect("/login");
   }
 
-  const deletion = await getDeletionOptions(user.id);
+  const [deletion, adsEnabled] = await Promise.all([getDeletionOptions(user.id), getAdsEnabled(user.organizationId)]);
 
   return (
     <AppShell user={user}>
@@ -49,6 +62,8 @@ export default async function ProfilePage() {
           </div>
         </section>
       </div>
+
+      <AdPrivacyChoices adsEnabled={adsEnabled} />
 
       <DeleteAccountCard canDeleteAccount={deletion.canDeleteAccount} workspaceName={deletion.workspaceName} />
     </AppShell>
