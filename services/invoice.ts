@@ -14,7 +14,26 @@ import { InvalidOperationError, NotFoundError } from "@/lib/domainErrors";
 import type { BookingDTO } from "@/types/booking";
 import type { PaymentDTO } from "@/types/finance";
 import type { SettingsDTO } from "@/types/settings";
-import { buildPdf, drawImage, hexToRgb, line, margin, pageHeight, pageWidth, rect, text, wrap, type PdfImage } from "@/lib/pdf";
+import {
+  buildPdf,
+  drawImage,
+  fit,
+  hexToRgb,
+  line,
+  margin,
+  measure,
+  pageHeight,
+  pageWidth,
+  readableOnWhite,
+  rect,
+  rgbString,
+  roundedRect,
+  text,
+  textRight,
+  tint,
+  wrapToWidth,
+  type PdfImage,
+} from "@/lib/pdf";
 import { getWorkspacePlan } from "@/services/plans";
 
 export type InvoiceData = {
@@ -68,162 +87,333 @@ function buildInvoiceNumber(settings: SettingsDTO, booking: BookingDTO) {
 
 export const INVOICE_BRANDING_TEXT = "Created with Partrix - partrix.app";
 
-function addFooter(content: string, settings: SettingsDTO, invoiceNumber: string, pageNumber: number, branding = false) {
-  const footer = settings.invoice.invoiceFooter || "Thank you for your business.";
-  return (
-    content +
-    line(margin, 42, pageWidth - margin, 42, "0.88 0.91 0.95", 0.5) +
-    text(margin, 25, footer, 8, "F1", "0.35 0.39 0.45") +
-    text(pageWidth - 142, 25, `${invoiceNumber} / Page ${pageNumber}`, 8, "F1", "0.35 0.39 0.45") +
-    (branding ? text(margin, 12, INVOICE_BRANDING_TEXT, 6.5, "F1", "0.58 0.62 0.68") : "")
-  );
+const PAYMENT_METHOD_LABELS: Record<string, string> = {
+  CASH: "Cash",
+  CREDIT_CARD: "Card",
+  BANK_TRANSFER: "Bank transfer",
+  CHECK: "Cheque",
+  MOBILE_WALLET: "Mobile money",
+};
+const PAYMENT_TYPE_LABELS: Record<string, string> = { RENTAL: "Rental", SECURITY_DEPOSIT: "Deposit", REFUND: "Refund" };
+
+/** Inclusive rental days, matching how bookings are priced (services/booking.ts). */
+function rentalDaysBetween(start: string, end: string | null) {
+  const from = new Date(start);
+  const to = new Date(end ?? start);
+  const days = Math.floor((Date.UTC(to.getUTCFullYear(), to.getUTCMonth(), to.getUTCDate()) - Date.UTC(from.getUTCFullYear(), from.getUTCMonth(), from.getUTCDate())) / 86_400_000) + 1;
+  return Math.max(1, days);
 }
+
+/**
+ * The amounts printed on an invoice. Everything reconciles with the booking's stored
+ * figures: balance due = unpaid rental + unpaid deposit.
+ */
+export function invoiceFigures(booking: BookingDTO, payments: PaymentDTO[]) {
+  const bookingDays = rentalDaysBetween(booking.eventDate, booking.returnDate);
+  const lines = booking.bookingItems.map((item) => {
+    const gross = item.totalPrice + item.discount;
+    const perDay = item.unitPrice * item.quantity;
+    // Days as actually charged; falls back to the booking's days for free items.
+    const days = perDay > 0 ? Math.max(1, Math.round(gross / perDay)) : bookingDays;
+    return { item, gross, days };
+  });
+  const itemsSubtotal = lines.reduce((sum, line) => sum + line.gross, 0);
+  const discount = booking.bookingItems.reduce((sum, item) => sum + item.discount, 0) + booking.discount;
+  const depositOutstanding = Math.max(0, booking.depositOutstanding ?? booking.depositAmount - booking.depositPaid);
+  const rentalBalance = Math.max(0, booking.balanceDue - depositOutstanding);
+  const rentalPaid = Math.max(0, booking.totalAmount - rentalBalance);
+  const received = payments.filter((payment) => payment.status === "COMPLETED");
+  return { bookingDays, lines, itemsSubtotal, discount, depositOutstanding, rentalBalance, rentalPaid, received };
+}
+
+type Rgb = { r: number; g: number; b: number };
 
 function buildInvoicePages(data: InvoiceData, logo: PdfImage | null) {
   const { booking, payments, settings, invoiceNumber, issuedAt } = data;
+  const L = margin;
+  const R = pageWidth - margin;
+  const W = R - L;
+  const TOP = pageHeight - 40;
+  const BOTTOM = 64; // keep clear of the footer (its rule sits at 54)
+
   const brand = hexToRgb(settings.appearance.brandColor);
-  const brandColor = `${brand.r.toFixed(3)} ${brand.g.toFixed(3)} ${brand.b.toFixed(3)}`;
+  const brandFill = rgbString(brand);
+  const brandText = rgbString(readableOnWhite(brand));
+  const brandTint = rgbString(tint(brand, 0.9));
   const ink = "0.07 0.09 0.13";
-  const muted = "0.35 0.39 0.45";
-  const soft = "0.96 0.97 0.98";
-  const rule = "0.86 0.88 0.92";
-  const paid = payments
-    .filter((payment) => payment.status === "COMPLETED")
-    .reduce((sum, payment) => sum + payment.amount, 0);
-  const itemDiscounts = booking.bookingItems.reduce((sum, item) => sum + item.discount, 0);
-  const itemsSubtotal = booking.bookingItems.reduce(
-    (sum, item) => sum + item.totalPrice + item.discount,
-    0,
-  );
-  const totalDiscount = itemDiscounts + booking.discount;
-  const customerName = `${booking.customer.firstName} ${booking.customer.lastName}`.trim();
+  const body = "0.20 0.24 0.30";
+  const muted = "0.42 0.46 0.52";
+  const rule = "0.88 0.90 0.93";
+  const panel = "0.965 0.972 0.98";
+
+  const amount = (value: number) => (value < 0 ? `-${money(Math.abs(value), settings)}` : money(value, settings));
+  const figures = invoiceFigures(booking, payments);
+  const customerName = `${booking.customer.firstName} ${booking.customer.lastName}`.trim() || "Customer";
   const dueDate = booking.returnDate || booking.eventDate;
-  const rentalPeriod = `${formatDate(booking.eventDate, settings)} - ${booking.returnDate ? formatDate(booking.returnDate, settings) : "Open"}`;
-  const paymentStatus = booking.balanceDue <= 0 ? "Paid" : paid > 0 ? "Partially paid" : "Payment due";
-  const businessEmail = settings.business.businessEmail || settings.business.contactEmail || "";
-  const businessPhone = settings.business.businessPhone || settings.business.phone || "";
-  const businessAddress = [
-    settings.business.address,
-    settings.business.city,
-    settings.business.stateProvince,
-    settings.business.country,
-    settings.business.postalCode,
-  ].filter(Boolean).join(", ");
+  const cancelled = booking.status === "CANCELLED";
+  const paidInFull = booking.balanceDue <= 0;
+  const anyPaid = figures.rentalPaid > 0 || booking.depositPaid > 0;
+
+  const status: { label: string; text: Rgb; fill: Rgb } = cancelled
+    ? { label: "CANCELLED", text: { r: 0.35, g: 0.38, b: 0.43 }, fill: { r: 0.93, g: 0.94, b: 0.95 } }
+    : paidInFull
+      ? { label: "PAID", text: { r: 0.02, g: 0.42, b: 0.25 }, fill: { r: 0.86, g: 0.97, b: 0.91 } }
+      : anyPaid
+        ? { label: "PARTIALLY PAID", text: { r: 0.6, g: 0.33, b: 0.02 }, fill: { r: 1, g: 0.95, b: 0.84 } }
+        : { label: "PAYMENT DUE", text: { r: 0.72, g: 0.11, b: 0.16 }, fill: { r: 0.99, g: 0.91, b: 0.91 } };
+
   const pages: string[] = [];
-
   let content = "";
-  let y = pageHeight - 58;
+  let y = TOP;
 
-  content += text(margin, y, settings.business.name, 18, "F2", ink);
-  content += rect(margin, y - 12, 58, 3, brandColor);
-  content += text(pageWidth - 148, y + 2, "INVOICE", 24, "F2", ink);
-  if (logo) {
-    content += drawImage("Logo", logo, pageWidth - 94, y - 46, 52, 52);
-  } else {
-    content += rect(pageWidth - 94, y - 46, 52, 52, soft);
-    content += text(pageWidth - 85, y - 17, "LOGO", 9, "F2", muted);
+  // ---- Page handling -------------------------------------------------------
+  function newPage() {
+    pages.push(content);
+    content = rect(0, pageHeight - 5, pageWidth, 5, brandFill);
+    y = TOP;
+    content += text(L, y - 10, fit(settings.business.name, W / 2, 10, "F2"), 10, "F2", ink);
+    content += textRight(R, y - 10, `Invoice ${invoiceNumber} (continued)`, 9, "F1", muted);
+    y -= 34;
   }
-  content += text(margin, y - 32, businessAddress, 8, "F1", muted);
-  content += text(margin, y - 46, businessPhone, 8, "F1", muted);
-  content += text(margin + 138, y - 46, businessEmail, 8, "F1", muted);
-  content += text(margin, y - 60, settings.business.website || "", 8, "F1", muted);
-  content += line(margin, y - 78, pageWidth - margin, y - 78, rule, 0.8);
+  function ensure(height: number, onNewPage?: () => void) {
+    if (y - height < BOTTOM) {
+      newPage();
+      onNewPage?.();
+    }
+  }
 
-  y -= 112;
-  const metaRows = [
-    ["Invoice number", invoiceNumber],
-    ["Booking number", booking.bookingNumber],
-    ["Issue date", formatDate(issuedAt, settings)],
-    ["Due date", formatDate(dueDate, settings)],
-    ["Payment status", paymentStatus],
-  ];
+  // ---- Header --------------------------------------------------------------
+  content += rect(0, pageHeight - 5, pageWidth, 5, brandFill);
+  const leftWidth = 300;
+  let leftY = y;
+  if (logo) {
+    content += drawImage("Logo", logo, L, leftY - 46, 150, 46, "left");
+    leftY -= 62;
+  }
+  for (const nameLine of wrapToWidth(settings.business.name, leftWidth, 15, "F2").slice(0, 2)) {
+    content += text(L, leftY - 12, nameLine, 15, "F2", ink);
+    leftY -= 19;
+  }
+  leftY -= 4;
+  const businessAddress = [settings.business.address, settings.business.city, settings.business.stateProvince, settings.business.postalCode, settings.business.country]
+    .filter(Boolean)
+    .join(", ");
+  const contactLines = [
+    ...wrapToWidth(businessAddress, leftWidth, 8.5).slice(0, 2),
+    [settings.business.businessPhone || settings.business.phone, settings.business.businessEmail || settings.business.contactEmail].filter(Boolean).join("  ·  "),
+    settings.business.website || "",
+    settings.business.taxId ? `Tax ID: ${settings.business.taxId}` : "",
+  ].filter(Boolean);
+  for (const contact of contactLines) {
+    content += text(L, leftY - 8, fit(contact, leftWidth, 8.5), 8.5, "F1", muted);
+    leftY -= 12.5;
+  }
 
-  content += text(margin, y, "Customer details", 9, "F2", brandColor);
-  content += text(margin, y - 20, customerName || "Customer", 13, "F2", ink);
-  content += text(margin, y - 38, booking.customer.company || "", 9, "F1", muted);
-  content += text(margin, y - 54, booking.customer.email || "", 9, "F1", muted);
-  content += text(margin, y - 70, booking.customer.phone || "", 9, "F1", muted);
-  wrap(booking.customer.address || "", 44).slice(0, 2).forEach((lineText, index) => {
-    content += text(margin, y - 86 - index * 14, lineText, 9, "F1", muted);
-  });
+  let rightY = y;
+  content += textRight(R, rightY - 20, "INVOICE", 24, "F2", ink);
+  rightY -= 38;
+  content += textRight(R, rightY, fit(invoiceNumber, 200, 9.5, "F2"), 9.5, "F2", body);
+  rightY -= 22;
+  const pillWidth = measure(status.label, 7.5, "F2") + 18;
+  content += roundedRect(R - pillWidth, rightY - 6, pillWidth, 17, 8.5, rgbString(status.fill));
+  content += text(R - pillWidth + 9, rightY - 0.5, status.label, 7.5, "F2", rgbString(status.text));
+  rightY -= 18;
 
-  const metaX = 344;
-  content += rect(metaX - 16, y - 116, 209, 136, "0.985 0.988 0.992");
-  metaRows.forEach(([label, value], index) => {
-    const rowY = y - 4 - index * 24;
-    content += text(metaX, rowY, label, 8, "F2", muted);
-    content += text(metaX + 88, rowY, value, 8.5, "F1", ink);
-  });
-
-  y -= 148;
-  content += text(margin, y, "Rental period", 9, "F2", brandColor);
-  content += text(margin + 100, y, rentalPeriod, 9, "F1", ink);
-  y -= 30;
-  content += text(margin, y, "Itemized rental", 11, "F2", ink);
-  y -= 20;
-  content += rect(margin, y - 6, pageWidth - margin * 2, 26, "0.94 0.96 0.98");
-  content += text(margin + 12, y + 3, "Description", 8, "F2", ink);
-  content += text(322, y + 3, "Qty", 8, "F2", ink);
-  content += text(378, y + 3, "Rate", 8, "F2", ink);
-  content += text(482, y + 3, "Amount", 8, "F2", ink);
+  y = Math.min(leftY, rightY) - 18;
+  content += line(L, y, R, y, rule, 0.8);
   y -= 26;
 
-  booking.bookingItems.forEach((item, index) => {
-    if (y < 150) {
-      pages.push(addFooter(content, settings, invoiceNumber, pages.length + 1, data.branding));
-      content = "";
-      y = pageHeight - 78;
-      content += text(margin, y, `${invoiceNumber} - continued`, 12, "F2", "0.05 0.07 0.12");
-      y -= 35;
-    }
-
-    const rowHeight = 42;
-    if (index % 2 === 0) content += rect(margin, y - 26, pageWidth - margin * 2, rowHeight, "0.985 0.988 0.992");
-    content += text(margin + 12, y, item.inventoryItemName, 9, "F2", ink);
-    if (item.notes) content += text(margin + 12, y - 14, item.notes, 8, "F1", muted);
-    content += text(326, y, item.quantity, 9, "F1", ink);
-    content += text(378, y, money(item.unitPrice, settings), 9, "F1", ink);
-    content += text(466, y, money(item.totalPrice + item.discount, settings), 9, "F2", ink);
-    y -= rowHeight;
-  });
-
-  y -= 8;
-  const totalsX = 344;
-  const totals = [
-    ["Items subtotal", itemsSubtotal],
-    ["Delivery fee", booking.deliveryFee],
-    ["Setup fee", booking.setupFee],
-    ["Discount", -totalDiscount],
-    ["Total", booking.totalAmount],
-    ["Paid", paid],
-    ["Balance due", booking.balanceDue],
-  ];
-
-  totals.forEach(([label, rawValue], index) => {
-    const value = Number(rawValue);
-    const rowY = y - index * 22;
-    if (label === "Total" || label === "Balance due") {
-      content += line(totalsX, rowY + 13, pageWidth - margin, rowY + 13, rule, 0.7);
-    }
-    content += text(totalsX, rowY, label, label === "Balance due" ? 10 : 9, "F2", label === "Balance due" ? brandColor : muted);
-    content += text(466, rowY, value < 0 ? `-${money(Math.abs(value), settings)}` : money(value, settings), label === "Balance due" ? 10 : 9, "F2", ink);
-  });
-
-  const depositY = y - totals.length * 22 - 16;
-  content += rect(margin, depositY - 44, 250, 62, soft);
-  content += text(margin + 14, depositY, "Refundable deposit", 9, "F2", brandColor);
-  content += text(margin + 14, depositY - 18, `${money(booking.depositAmount, settings)} required`, 10, "F2", ink);
-  content += text(margin + 14, depositY - 34, `${money(booking.depositPaid, settings)} paid / ${booking.depositStatus.replace(/_/g, " ")}`, 8, "F1", muted);
-
-  if (booking.notes) {
-    content += text(margin, depositY - 78, "Notes", 9, "F2", ink);
-    wrap(booking.notes, 95).slice(0, 3).forEach((lineText, index) => {
-      content += text(margin, depositY - 96 - index * 14, lineText, 8, "F1", muted);
-    });
+  // ---- Bill to / details ---------------------------------------------------
+  const detailsX = 330;
+  let billY = y;
+  content += text(L, billY, "BILL TO", 7.5, "F2", brandText);
+  billY -= 17;
+  content += text(L, billY, fit(customerName, 260, 12, "F2"), 12, "F2", ink);
+  billY -= 15;
+  const customerLines = [
+    booking.customer.company || "",
+    booking.customer.email || "",
+    booking.customer.phone || "",
+    ...wrapToWidth(booking.customer.address || "", 260, 9).slice(0, 2),
+  ].filter(Boolean);
+  for (const customerLine of customerLines) {
+    content += text(L, billY, fit(customerLine, 260, 9), 9, "F1", body);
+    billY -= 13;
   }
 
-  pages.push(addFooter(content, settings, invoiceNumber, pages.length + 1, data.branding));
-  return pages;
+  let detailY = y;
+  content += text(detailsX, detailY, "DETAILS", 7.5, "F2", brandText);
+  detailY -= 17;
+  const rentalTo = booking.returnDate ? formatDate(booking.returnDate, settings) : "Open";
+  const detailRows: Array<[string, string]> = [
+    ["Issue date", formatDate(issuedAt, settings)],
+    ["Booking", booking.bookingNumber],
+    ["Rental", `${formatDate(booking.eventDate, settings)} to ${rentalTo}`],
+    ["Rental days", String(figures.bookingDays)],
+    ...(booking.deliveryDate ? ([["Delivery", formatDate(booking.deliveryDate, settings)]] as Array<[string, string]>) : []),
+    ...(!paidInFull && !cancelled ? ([["Due date", formatDate(dueDate, settings)]] as Array<[string, string]>) : []),
+  ];
+  for (const [label, value] of detailRows) {
+    content += text(detailsX, detailY, label, 8.5, "F1", muted);
+    content += textRight(R, detailY, fit(value, R - detailsX - 70, 8.5, "F2"), 8.5, "F2", ink);
+    detailY -= 15;
+  }
+
+  y = Math.min(billY, detailY) - 14;
+
+  // ---- Amount due banner ---------------------------------------------------
+  const bannerHeight = 46;
+  content += roundedRect(L, y - bannerHeight, W, bannerHeight, 8, brandTint);
+  content += text(L + 16, y - 19, cancelled ? "Booking cancelled" : paidInFull ? "Paid in full" : "Amount due", 9, "F2", brandText);
+  content += text(
+    L + 16,
+    y - 34,
+    cancelled ? "No further payment is due for this booking." : paidInFull ? "Thank you. Nothing more is owed on this booking." : `Please pay by ${formatDate(dueDate, settings)}.`,
+    8.5,
+    "F1",
+    body,
+  );
+  // Cancelled bookings owe nothing (they're excluded from outstanding balances everywhere else).
+  if (!cancelled) content += textRight(R - 16, y - 31, amount(Math.max(0, booking.balanceDue)), 20, "F2", ink);
+  y -= bannerHeight + 26;
+
+  // ---- Items table ---------------------------------------------------------
+  const col = { qty: 368, days: 412, rate: 478, amount: R - 10 };
+  const descWidth = col.qty - 40 - (L + 10);
+  function tableHeader() {
+    content += roundedRect(L, y - 8, W, 24, 5, panel);
+    content += text(L + 10, y, "ITEM", 7.5, "F2", muted);
+    content += textRight(col.qty, y, "QTY", 7.5, "F2", muted);
+    content += textRight(col.days, y, "DAYS", 7.5, "F2", muted);
+    content += textRight(col.rate, y, "RATE / DAY", 7.5, "F2", muted);
+    content += textRight(col.amount, y, "AMOUNT", 7.5, "F2", muted);
+    y -= 26;
+  }
+  ensure(60);
+  tableHeader();
+
+  for (const { item, gross, days } of figures.lines) {
+    const nameLines = wrapToWidth(item.inventoryItemName, descWidth, 9.5, "F2").slice(0, 2);
+    const detail = [
+      ...(item.notes ? wrapToWidth(item.notes, descWidth, 8).slice(0, 2) : []),
+      ...(item.discount > 0 ? [`Discount ${amount(-item.discount)}`] : []),
+    ];
+    // y is this row's first baseline; the divider sits 9pt below the last line, the next row 16pt below that.
+    const lastLineOffset = (nameLines.length - 1) * 12.5 + detail.length * 11;
+    const rowHeight = lastLineOffset + 9 + 16;
+    ensure(lastLineOffset + 20, tableHeader);
+
+    let rowY = y;
+    content += textRight(col.qty, rowY, item.quantity, 9.5, "F1", body);
+    content += textRight(col.days, rowY, days, 9.5, "F1", body);
+    content += textRight(col.rate, rowY, money(item.unitPrice, settings), 9.5, "F1", body);
+    content += textRight(col.amount, rowY, money(gross, settings), 9.5, "F2", ink);
+    for (const nameLine of nameLines) {
+      content += text(L + 10, rowY, nameLine, 9.5, "F2", ink);
+      rowY -= 12.5;
+    }
+    rowY += 12.5; // back to the last name line
+    for (const detailLine of detail) {
+      rowY -= 11;
+      content += text(L + 10, rowY, detailLine, 8, "F1", muted);
+    }
+    content += line(L, y - lastLineOffset - 9, R, y - lastLineOffset - 9, rule, 0.5);
+    y -= rowHeight;
+  }
+
+  // ---- Totals (right) and payments received (left) -------------------------
+  y -= 12;
+  const totalsLeft = 330;
+  const totalRows: Array<{ label: string; value: number; strong?: boolean; rule?: boolean }> = [
+    { label: "Items subtotal", value: figures.itemsSubtotal },
+    ...(figures.discount > 0 ? [{ label: "Discount", value: -figures.discount }] : []),
+    ...(booking.deliveryFee > 0 ? [{ label: "Delivery fee", value: booking.deliveryFee }] : []),
+    ...(booking.setupFee > 0 ? [{ label: "Setup fee", value: booking.setupFee }] : []),
+    { label: "Total", value: booking.totalAmount, strong: true, rule: true },
+    ...(figures.rentalPaid > 0 ? [{ label: "Paid", value: -figures.rentalPaid }] : []),
+    ...(figures.rentalPaid > 0 ? [{ label: "Rental balance", value: figures.rentalBalance, strong: true, rule: true }] : []),
+  ];
+  const depositRows: Array<{ label: string; value: number }> =
+    booking.depositAmount > 0
+      ? [
+          { label: "Deposit required", value: booking.depositAmount },
+          { label: "Deposit paid", value: booking.depositPaid },
+          ...(booking.depositRefunded > 0 ? [{ label: "Deposit refunded", value: booking.depositRefunded }] : []),
+        ]
+      : [];
+  const received = figures.received.slice(0, 6);
+  const totalsHeight = totalRows.length * 19 + (depositRows.length ? depositRows.length * 16 + 34 : 0) + 8;
+  const paymentsHeight = received.length ? received.length * 15 + 40 : 0;
+  ensure(Math.max(totalsHeight, paymentsHeight) + 10);
+
+  let totalsY = y;
+  for (const row of totalRows) {
+    if (row.rule) {
+      content += line(totalsLeft, totalsY + 13, R, totalsY + 13, rule, 0.7);
+      totalsY -= 4;
+    }
+    content += text(totalsLeft, totalsY, row.label, row.strong ? 9.5 : 9, row.strong ? "F2" : "F1", row.strong ? ink : muted);
+    content += textRight(col.amount, totalsY, amount(row.value), row.strong ? 9.5 : 9, row.strong ? "F2" : "F1", ink);
+    totalsY -= 19;
+  }
+  if (depositRows.length) {
+    totalsY -= 8;
+    content += text(totalsLeft, totalsY, "REFUNDABLE DEPOSIT", 7.5, "F2", brandText);
+    totalsY -= 16;
+    for (const row of depositRows) {
+      content += text(totalsLeft, totalsY, row.label, 8.5, "F1", muted);
+      content += textRight(col.amount, totalsY, money(row.value, settings), 8.5, "F1", ink);
+      totalsY -= 16;
+    }
+  }
+
+  let paymentsY = y;
+  if (received.length) {
+    const paymentsRight = totalsLeft - 28;
+    content += text(L, paymentsY, "PAYMENTS RECEIVED", 7.5, "F2", brandText);
+    paymentsY -= 17;
+    for (const payment of received) {
+      const kind = PAYMENT_TYPE_LABELS[payment.type] ?? payment.type;
+      const label = `${formatDate(payment.processedAt || payment.createdAt, settings)}  ${PAYMENT_METHOD_LABELS[payment.method] ?? payment.method} · ${kind}`;
+      content += text(L, paymentsY, fit(label, paymentsRight - L - 80, 8.5), 8.5, "F1", body);
+      content += textRight(paymentsRight, paymentsY, amount(payment.type === "REFUND" ? -payment.amount : payment.amount), 8.5, "F1", ink);
+      paymentsY -= 15;
+    }
+    if (figures.received.length > received.length) {
+      content += text(L, paymentsY, `and ${figures.received.length - received.length} more`, 8, "F1", muted);
+      paymentsY -= 15;
+    }
+  }
+  y = Math.min(totalsY, paymentsY) - 10;
+
+  // ---- Notes ---------------------------------------------------------------
+  if (booking.notes) {
+    const noteLines = wrapToWidth(booking.notes, W, 9);
+    ensure(36); // heading and the first line stay together
+    y -= 6;
+    content += text(L, y, "NOTES", 7.5, "F2", brandText);
+    y -= 16;
+    for (const noteLine of noteLines) {
+      ensure(14);
+      content += text(L, y, noteLine, 9, "F1", body);
+      y -= 13;
+    }
+  }
+
+  pages.push(content);
+
+  // ---- Footers (need the page count) ---------------------------------------
+  const footerText = settings.invoice.invoiceFooter || "Thank you for your business.";
+  const footerLines = wrapToWidth(footerText, W - 110, 8).slice(0, 2);
+  return pages.map((page, index) => {
+    let footer = line(L, 54, R, 54, rule, 0.5);
+    footerLines.forEach((footerLine, lineIndex) => {
+      footer += text(L, 40 - lineIndex * 11, footerLine, 8, "F1", muted);
+    });
+    footer += textRight(R, 40, `Page ${index + 1} of ${pages.length}`, 8, "F1", muted);
+    if (data.branding) footer += text(L, 16, INVOICE_BRANDING_TEXT, 6.5, "F1", "0.6 0.64 0.7");
+    return page + footer;
+  });
 }
 
 export async function getInvoiceData(bookingId: string): Promise<InvoiceData | null> {

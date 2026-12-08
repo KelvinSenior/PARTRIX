@@ -13,7 +13,7 @@ vi.mock("@/services/notification", () => ({ createNotification: vi.fn() }));
 vi.mock("@/services/images", () => ({ getStoredImage: vi.fn() }));
 vi.mock("@/services/plans", () => ({ getWorkspacePlan: vi.fn() }));
 
-import { INVOICE_BRANDING_TEXT, generateInvoicePdfFromData, type InvoiceData } from "@/services/invoice";
+import { INVOICE_BRANDING_TEXT, generateInvoicePdfFromData, invoiceFigures, type InvoiceData } from "@/services/invoice";
 
 const booking: BookingDTO = {
   id: "booking-id",
@@ -159,6 +159,42 @@ describe("booking invoice PDF", () => {
     const pdfText = (await generateInvoicePdfFromData(invoice)).toString("latin1");
 
     expect(pdfText).toContain("/Subtype /Image");
+    expect(pdfText).not.toContain("(LOGO)");
+  });
+
+  it("reconciles: total minus rental paid plus unpaid deposit equals the balance due", () => {
+    const withDeposit = {
+      ...booking,
+      eventDate: "2026-12-01T00:00:00.000Z",
+      returnDate: "2026-12-03T00:00:00.000Z",
+      bookingItems: [{ ...booking.bookingItems[0], quantity: 2, unitPrice: 50, discount: 0, totalPrice: 300 }],
+      discount: 0,
+      totalAmount: 300,
+      depositAmount: 100,
+      depositPaid: 40,
+      depositOutstanding: 60,
+      balanceDue: 260, // 200 rental + 60 deposit
+    };
+    const payments = [
+      { id: "p1", bookingId: "booking-id", amount: 100, type: "RENTAL", method: "CASH", status: "COMPLETED", transactionReference: null, processedById: null, processedAt: null, notes: null, createdAt: "2026-11-25T00:00:00.000Z" },
+      { id: "p2", bookingId: "booking-id", amount: 40, type: "SECURITY_DEPOSIT", method: "CASH", status: "COMPLETED", transactionReference: null, processedById: null, processedAt: null, notes: null, createdAt: "2026-11-25T00:00:00.000Z" },
+    ] as InvoiceData["payments"];
+    const figures = invoiceFigures(withDeposit, payments);
+    expect(figures.bookingDays).toBe(3);
+    expect(figures.lines[0].days).toBe(3); // 2 × 50 × 3 days = 300
+    expect(figures.rentalPaid).toBe(100); // deposit payments are not rental payments
+    expect(figures.rentalBalance).toBe(200);
+    expect(figures.rentalBalance + figures.depositOutstanding).toBe(withDeposit.balanceDue);
+  });
+
+  it("prints the cedi sign and omits zero-value rows and the logo placeholder", async () => {
+    const settings = structuredClone(defaultSettings) as unknown as SettingsDTO;
+    settings.localization.currency = { ...settings.localization.currency, symbol: "GH₵", isoCode: "GHS" };
+    const pdfText = (await generateInvoicePdfFromData({ booking, payments: [], settings, invoiceNumber: "INV-1", issuedAt: new Date() })).toString("latin1");
+    expect(pdfText).toContain("/Encoding /WinAnsiEncoding");
+    expect(pdfText).toContain("(GH¢165.00)"); // GH₵ is printed as GH¢
+    expect(pdfText).not.toContain("(Delivery fee)");
+    expect(pdfText).not.toContain("(Setup fee)");
     expect(pdfText).not.toContain("(LOGO)");
   });
 });
