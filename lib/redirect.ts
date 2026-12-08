@@ -13,5 +13,8 @@ export function relativeRedirect(path: string, params?: Record<string, string | 
     if (value) search.set(key, value);
   }
   const query = search.toString();
-  return new NextResponse(null, { status, headers: { Location: query ? `${path}?${query}` : path } });
+  // A #hash in `path` goes last: /settings?billing=success#plan
+  const [pathname, hash] = path.split("#");
+  const location = `${pathname}${query ? `?${query}` : ""}${hash ? `#${hash}` : ""}`;
+  return new NextResponse(null, { status, headers: { Location: location } });
 }

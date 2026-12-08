@@ -50,7 +50,10 @@ export default function TermsPage() {
       <LegalSection title="Plans and payment">
         <ul>
           <li>The Free plan costs nothing. It may show Partrix promotions, may show ads in the Android app, and may have usage limits that we publish on our website.</li>
-          <li>Paid plans, such as Pro, will be offered at the prices shown when you subscribe. Any taxes and payment terms will be shown before you pay.</li>
+          <li>Pro is paid in advance for the number of months you choose (1, 3, 6 or 12), at the price shown before you pay. Prices are set in US dollars; if you pay in Ghana cedis, the amount is converted at the rate shown at checkout.</li>
+          <li>Payments are processed by Paystack by card or mobile money. Pro does not renew automatically: when your paid period ends, your workspace returns to the Free plan and keeps all its data. Paying before then adds the new months to the end of your current period.</li>
+          <li>Refunds: if you were charged in error, charged twice, or couldn&apos;t use Pro because of a problem on our side, contact us within 14 days of the payment and we&apos;ll refund it. Otherwise payments for a period that has started are not refundable.</li>
+          <li>Upgrades are bought on the Partrix website, not inside the Android app.</li>
           <li>We&apos;ll give you advance notice before changing a plan&apos;s price or limits in a way that affects you.</li>
           <li>Partrix records payments between you and your customers. It does not process those payments or hold money for you.</li>
         </ul>

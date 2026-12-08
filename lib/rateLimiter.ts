@@ -26,6 +26,7 @@ export const rateLimitPolicies = {
   passwordResetPerAccount: { limit: 3, windowSeconds: FIFTEEN_MINUTES },
   passwordChangePerUser: { limit: 10, windowSeconds: FIFTEEN_MINUTES },
   accountDeletionPerUser: { limit: 5, windowSeconds: FIFTEEN_MINUTES },
+  billingCheckoutPerUser: { limit: 10, windowSeconds: FIFTEEN_MINUTES },
   uploadPerUser: { limit: 60, windowSeconds: 60 * 60 },
 } satisfies Record<string, RateLimitPolicy>;
 

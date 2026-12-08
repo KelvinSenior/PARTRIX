@@ -27,6 +27,10 @@ describe("relativeRedirect", () => {
     expect(response.headers.get("location")).toBe("/signup?error=Email+%26+password+required");
   });
 
+  it("keeps a #hash after the query", () => {
+    expect(relativeRedirect("/settings#plan", { billing: "success" }).headers.get("location")).toBe("/settings?billing=success#plan");
+  });
+
   it("refuses absolute and protocol-relative targets", () => {
     expect(() => relativeRedirect("https://evil.example/")).toThrow();
     expect(() => relativeRedirect("//evil.example/")).toThrow();

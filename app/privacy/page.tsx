@@ -42,7 +42,11 @@ export default function PrivacyPage() {
           <li><strong>Activity records</strong>: an activity log of changes made in your workspace, and in-app notifications.</li>
           <li><strong>Technical information</strong>: your IP address and the email address used to sign in, kept briefly to limit repeated sign-in attempts, and standard server logs used to keep the service secure and working.</li>
         </ul>
-        <p>Partrix records payments you tell it about. It does not take payments or store card or mobile money account details.</p>
+        <p>
+          Partrix records payments you tell it about; it does not take payments from your customers. When you pay for Pro, Paystack
+          processes the payment. We receive the payment status, amount, method (card or mobile money) and a reference, never your full
+          card number or mobile money PIN.
+        </p>
       </LegalSection>
 
       <LegalSection title="How we use information">
@@ -77,6 +81,7 @@ export default function PrivacyPage() {
         <ul>
           <li>Cloud hosting and database providers that store and serve the app.</li>
           <li>An email delivery provider, when you send invoices or reset a password.</li>
+          <li>Paystack, to process Pro payments.</li>
           <li>Google, for ads in the Android app on the Free plan.</li>
         </ul>
         <p>We may also disclose information if the law requires it, or to protect the rights and safety of our users and the public.</p>

@@ -5,5 +5,5 @@ export const siteConfig = {
   url: "https://partrix.app",
   /** Set NEXT_PUBLIC_SUPPORT_EMAIL once a support inbox exists; pages hide the address until then. */
   supportEmail: process.env.NEXT_PUBLIC_SUPPORT_EMAIL?.trim() || null,
-  legalUpdated: "6 December 2026",
+  legalUpdated: "7 December 2026",
 };

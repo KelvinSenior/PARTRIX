@@ -4,7 +4,7 @@ import AppShell from "@/components/layout/AppShell";
 import PageHeader from "@/components/layout/PageHeader";
 import { getOrganizationSettings } from "@/services/settings";
 import { listActivityLogs } from "@/services/audit";
-import { appAlertInfo, appCard, appSectionTitle, appSubtitle } from "@/lib/appStyles";
+import { appAlertError, appAlertInfo, appAlertSuccess, appAlertWarning, appCard, appSectionTitle, appSubtitle } from "@/lib/appStyles";
 import SettingsForm from "@/components/settings/SettingsForm";
 import TeamMembersPanel from "@/components/settings/TeamMembersPanel";
 import SettingsRefreshButton from "@/components/settings/SettingsRefreshButton";
@@ -18,8 +18,34 @@ import DeleteWorkspaceCard from "@/components/account/DeleteWorkspaceCard";
 import { getDeletionOptions } from "@/services/accountDeletion";
 import { getPlanUsage, getWorkspacePlan } from "@/services/plans";
 import { isNativeAppRequest } from "@/lib/nativeAppServer";
+import { BILLING_MONTH_OPTIONS, billingConfig, formatCharge, quotePro } from "@/lib/billing";
+import { formatProPrice } from "@/lib/plans";
+import { listPlanPayments } from "@/services/billing";
+import type { PlanBillingView } from "@/components/settings/PlanPanel";
 
-export default async function SettingsPage({ searchParams }: { searchParams: Promise<{ auditPage?: string }> }) {
+const billingNotices: Record<string, { className: string; text: string }> = {
+  success: { className: appAlertSuccess, text: "Payment received. Partrix Pro is active. Thank you!" },
+  cancelled: { className: appAlertWarning, text: "The payment wasn't completed, so nothing was charged for Pro. You can try again below." },
+  pending: { className: appAlertInfo, text: "We're still confirming your payment with Paystack. Refresh this page in a minute." },
+  error: { className: appAlertError, text: "We couldn't confirm that payment. If you were charged, contact us with the time of payment and we'll sort it out." },
+};
+
+/** Prices for the Pro card, or nothing when Paystack isn't configured. */
+function billingView(canManage: boolean, payments: PlanBillingView["payments"]): PlanBillingView {
+  const config = billingConfig();
+  if (!config.enabled) return { enabled: false, canManage, quotes: [], payments };
+  const quotes = BILLING_MONTH_OPTIONS.map((months) => {
+    const quote = quotePro(months, config);
+    return {
+      months,
+      priceLabel: formatProPrice(quote.priceUsd),
+      chargeLabel: quote.chargeCurrency === "USD" ? null : formatCharge(quote.chargeAmount, quote.chargeCurrency),
+    };
+  });
+  return { enabled: true, canManage, quotes, payments };
+}
+
+export default async function SettingsPage({ searchParams }: { searchParams: Promise<{ auditPage?: string; billing?: string }> }) {
   const user = await getCurrentTenantUser();
 
   if (!user) {
@@ -30,14 +56,18 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
   const canManageSettings = hasPermission(user.role, "settings:manage");
   const canManageMembers = hasPermission(user.role, "members:manage");
   const canReadAudit = hasPermission(user.role, "audit:read");
-  const [plan, usage, deletion, native] = await Promise.all([
+  const params = await searchParams;
+  const [plan, usage, deletion, native, payments] = await Promise.all([
     getWorkspacePlan(user.organizationId!),
     getPlanUsage(user.organizationId!, settings.localization.timeZone),
     getDeletionOptions(user.id),
     isNativeAppRequest(),
+    listPlanPayments(user.organizationId!),
   ]);
+  const billing = billingView(canManageSettings, payments);
+  const billingNotice = !native && params.billing ? billingNotices[params.billing] : undefined;
   const auditPage = canReadAudit
-    ? await listActivityLogs(parsePageParams(await searchParams, { pageKey: "auditPage", defaultPageSize: 50 }))
+    ? await listActivityLogs(parsePageParams(params, { pageKey: "auditPage", defaultPageSize: 50 }))
     : null;
 
   const navItems: SettingsNavItem[] = [
@@ -73,7 +103,10 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
             </section>
           )}
 
-          <PlanPanel plan={plan} usage={usage} settings={settings} native={native} />
+          {billingNotice ? (
+            <p role="status" className={billingNotice.className}>{billingNotice.text}</p>
+          ) : null}
+          <PlanPanel plan={plan} usage={usage} settings={settings} native={native} billing={billing} />
 
           <section id="team" aria-labelledby="team-heading" className={`${appCard} scroll-mt-24`}>
             <h2 id="team-heading" className={appSectionTitle}>Team</h2>

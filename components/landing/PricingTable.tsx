@@ -2,6 +2,7 @@ import Link from "next/link";
 import { ArrowRight, Check, Minus, Sparkles } from "lucide-react";
 import ProPrice from "@/components/plans/ProPrice";
 import { formatProPrice } from "@/lib/plans";
+import { billingConfig } from "@/lib/billing";
 
 const freeFeatures = [
   "Bookings, calendar and availability checks",
@@ -38,6 +39,8 @@ function Cell({ value }: { value: string | boolean }) {
 }
 
 export default function PricingTable() {
+  // Read at build time: the landing page is static, so redeploy after setting the Paystack keys.
+  const paymentsOpen = billingConfig().enabled;
   return (
     <div>
       <div className="mx-auto grid max-w-5xl gap-6 lg:grid-cols-2">
@@ -78,9 +81,19 @@ export default function PricingTable() {
           <div className="relative mt-6">
             <ProPrice dark />
           </div>
-          <span className="relative mt-6 inline-flex min-h-12 items-center justify-center rounded-lg border border-white/15 bg-white/5 px-5 text-sm font-semibold text-slate-200">
-            Upgrades open soon
-          </span>
+          {paymentsOpen ? (
+            <Link
+              href="/settings#plan"
+              className="relative mt-6 inline-flex min-h-12 items-center justify-center gap-2 rounded-lg bg-cyan-400 px-5 text-sm font-semibold text-[#050816] transition hover:bg-cyan-300"
+            >
+              Upgrade to Pro
+              <ArrowRight className="h-4 w-4" aria-hidden />
+            </Link>
+          ) : (
+            <span className="relative mt-6 inline-flex min-h-12 items-center justify-center rounded-lg border border-white/15 bg-white/5 px-5 text-sm font-semibold text-slate-200">
+              Upgrades open soon
+            </span>
+          )}
           <ul className="relative mt-7 space-y-3 border-t border-white/10 pt-6">
             {proFeatures.map((feature) => (
               <li key={feature} className="flex items-start gap-3 text-sm text-slate-200">
@@ -115,7 +128,9 @@ export default function PricingTable() {
       </div>
 
       <p className="mx-auto mt-6 max-w-2xl text-center text-sm text-slate-500">
-        Early access: every feature is free today, with no limits. Pro upgrades and Free plan limits start together, and you&apos;ll hear from us first.
+        {paymentsOpen
+          ? "Pay for Pro by card or mobile money through Paystack, for 1 to 12 months at a time. No automatic renewal."
+          : "Early access: every feature is free today, with no limits. Pro upgrades and Free plan limits start together, and you'll hear from us first."}
       </p>
     </div>
   );

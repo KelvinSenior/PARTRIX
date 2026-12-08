@@ -15,6 +15,12 @@ const envSchema = z.object({
   APP_URL: z.string().url().optional(),
   /** "true" makes Free-plan limits block new members, items and bookings. Off during early access. */
   PLAN_LIMITS_ENFORCED: z.enum(["true", "false"]).default("false"),
+  /** Paystack secret key (sk_test_… or sk_live_…). Pro checkout is off until it is set. */
+  PAYSTACK_SECRET_KEY: z.string().optional(),
+  /** Currency Paystack charges in. GHS works for cards and mobile money; USD needs USD enabled on the Paystack account (cards only). */
+  PAYSTACK_CURRENCY: z.enum(["GHS", "USD"]).default("GHS"),
+  /** Cedis per US dollar used to convert the USD price when charging in GHS, e.g. 15.5. */
+  PAYSTACK_GHS_PER_USD: z.coerce.number().positive().optional(),
 });
 
 const parsedEnv = envSchema.safeParse(process.env);

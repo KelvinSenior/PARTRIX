@@ -31,6 +31,7 @@ model Organization {
   deliveries     Delivery[]
   damageReports  DamageReport[]
   activityLogs   ActivityLog[]
+  planPayments   PlanPayment[]
   notifications  Notification[]
   storedImages   StoredImage[]
   createdAt      DateTime                 @default(now())
@@ -386,6 +387,39 @@ model RateLimitBucket {
 enum WorkspacePlan {
   FREE
   PRO
+}
+
+/// One Pro purchase through Paystack: prepaid months, applied once when Paystack confirms it.
+model PlanPayment {
+  id             String            @id @default(uuid()) @db.Uuid
+  organization   Organization      @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  organizationId String            @db.Uuid
+  /// The user who started checkout. Plain id (no relation) so the record survives account deletion.
+  initiatedById  String?           @db.Uuid
+  /// Our transaction reference, sent to Paystack.
+  reference      String            @unique
+  status         PlanPaymentStatus @default(PENDING)
+  months         Int
+  /// Price in USD at checkout (launch price × months).
+  priceUsd       Decimal           @db.Decimal(10, 2)
+  /// What Paystack charges, in the currency's subunit (pesewas or cents).
+  chargeAmount   Int
+  chargeCurrency String
+  paystackId     String?
+  channel        String?
+  paidAt         DateTime?
+  periodStart    DateTime?
+  periodEnd      DateTime?
+  createdAt      DateTime          @default(now())
+  updatedAt      DateTime          @updatedAt
+
+  @@index([organizationId, createdAt])
+}
+
+enum PlanPaymentStatus {
+  PENDING
+  SUCCESS
+  FAILED
 }
 
 enum PlanSource {

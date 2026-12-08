@@ -259,6 +259,30 @@ If using custom domain:
 
 ---
 
+## Pro payments (Paystack)
+
+Pro is prepaid for 1, 3, 6 or 12 months (no automatic renewal). Paying while Pro is active adds the months to
+the end of the current period. Owners and admins pay in **Settings → Plan & usage**; upgrades are never sold
+inside the Android app.
+
+1. **Database:** run `npx prisma migrate deploy` against production (adds the `PlanPayment` table).
+2. **Vercel environment variables:**
+   - `PAYSTACK_SECRET_KEY`: start with the **test** key (`sk_test_…`), switch to `sk_live_…` after testing.
+   - `PAYSTACK_CURRENCY=GHS` (cards and mobile money) or `USD` (only if Paystack enabled USD for you; cards only).
+   - `PAYSTACK_GHS_PER_USD`: cedis per dollar for converting the $ price, e.g. `15.5`. Update it as the rate moves.
+   - `APP_URL=https://partrix.app`: where Paystack sends customers back after paying.
+3. **Paystack dashboard → Settings → API Keys & Webhooks:** set the webhook URL to
+   `https://partrix.app/api/billing/paystack/webhook` (test and live modes each have their own).
+4. **Redeploy.** The landing page is static, so its "Upgrade to Pro" button appears after the next deploy.
+5. **Test with Paystack's test cards / test mobile money** (see Paystack docs), then check Settings shows Pro
+   and the payment in "Pro payments".
+
+Every payment is confirmed server-side (signed webhook or Paystack's verify API), applied exactly once, and
+only when the amount and currency match. Problems appear in the Activity log as "Pro payment amount mismatch".
+Manual Pro (`prisma/scripts/set-plan.mts`) still works alongside Paystack.
+
+---
+
 ## Rollback Procedure
 
 If deployment has issues:
