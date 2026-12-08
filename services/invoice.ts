@@ -255,7 +255,7 @@ function buildInvoicePages(data: InvoiceData, logo: PdfImage | null) {
   ];
   for (const [label, value] of detailRows) {
     content += text(detailsX, detailY, label, 8.5, "F1", muted);
-    content += textRight(R, detailY, fit(value, R - detailsX - 70, 8.5, "F2"), 8.5, "F2", ink);
+    content += text(detailsX + 72, detailY, fit(value, R - detailsX - 72, 8.5, "F2"), 8.5, "F2", ink);
     detailY -= 15;
   }
 
@@ -278,15 +278,16 @@ function buildInvoicePages(data: InvoiceData, logo: PdfImage | null) {
   y -= bannerHeight + 26;
 
   // ---- Items table ---------------------------------------------------------
-  const col = { qty: 368, days: 412, rate: 478, amount: R - 10 };
-  const descWidth = col.qty - 40 - (L + 10);
+  // Every column is left-aligned at its x, like the item names; totals line up under AMOUNT.
+  const col = { qty: 318, days: 360, rate: 400, amount: 476 };
+  const descWidth = col.qty - 14 - (L + 10);
   function tableHeader() {
     content += roundedRect(L, y - 8, W, 24, 5, panel);
     content += text(L + 10, y, "ITEM", 7.5, "F2", muted);
-    content += textRight(col.qty, y, "QTY", 7.5, "F2", muted);
-    content += textRight(col.days, y, "DAYS", 7.5, "F2", muted);
-    content += textRight(col.rate, y, "RATE / DAY", 7.5, "F2", muted);
-    content += textRight(col.amount, y, "AMOUNT", 7.5, "F2", muted);
+    content += text(col.qty, y, "QTY", 7.5, "F2", muted);
+    content += text(col.days, y, "DAYS", 7.5, "F2", muted);
+    content += text(col.rate, y, "RATE / DAY", 7.5, "F2", muted);
+    content += text(col.amount, y, "AMOUNT", 7.5, "F2", muted);
     y -= 26;
   }
   ensure(60);
@@ -304,10 +305,10 @@ function buildInvoicePages(data: InvoiceData, logo: PdfImage | null) {
     ensure(lastLineOffset + 20, tableHeader);
 
     let rowY = y;
-    content += textRight(col.qty, rowY, item.quantity, 9.5, "F1", body);
-    content += textRight(col.days, rowY, days, 9.5, "F1", body);
-    content += textRight(col.rate, rowY, money(item.unitPrice, settings), 9.5, "F1", body);
-    content += textRight(col.amount, rowY, money(gross, settings), 9.5, "F2", ink);
+    content += text(col.qty, rowY, fit(item.quantity, col.days - col.qty - 6, 9.5), 9.5, "F1", body);
+    content += text(col.days, rowY, days, 9.5, "F1", body);
+    content += text(col.rate, rowY, fit(money(item.unitPrice, settings), col.amount - col.rate - 8, 9.5), 9.5, "F1", body);
+    content += text(col.amount, rowY, fit(money(gross, settings), R - col.amount, 9.5, "F2"), 9.5, "F2", ink);
     for (const nameLine of nameLines) {
       content += text(L + 10, rowY, nameLine, 9.5, "F2", ink);
       rowY -= 12.5;
@@ -353,7 +354,7 @@ function buildInvoicePages(data: InvoiceData, logo: PdfImage | null) {
       totalsY -= 4;
     }
     content += text(totalsLeft, totalsY, row.label, row.strong ? 9.5 : 9, row.strong ? "F2" : "F1", row.strong ? ink : muted);
-    content += textRight(col.amount, totalsY, amount(row.value), row.strong ? 9.5 : 9, row.strong ? "F2" : "F1", ink);
+    content += text(col.amount, totalsY, amount(row.value), row.strong ? 9.5 : 9, row.strong ? "F2" : "F1", ink);
     totalsY -= 19;
   }
   if (depositRows.length) {
@@ -362,21 +363,22 @@ function buildInvoicePages(data: InvoiceData, logo: PdfImage | null) {
     totalsY -= 16;
     for (const row of depositRows) {
       content += text(totalsLeft, totalsY, row.label, 8.5, "F1", muted);
-      content += textRight(col.amount, totalsY, money(row.value, settings), 8.5, "F1", ink);
+      content += text(col.amount, totalsY, money(row.value, settings), 8.5, "F1", ink);
       totalsY -= 16;
     }
   }
 
   let paymentsY = y;
   if (received.length) {
-    const paymentsRight = totalsLeft - 28;
+    // Amounts left-aligned in their own column, like the items table.
+    const paymentsAmountX = totalsLeft - 96;
     content += text(L, paymentsY, "PAYMENTS RECEIVED", 7.5, "F2", brandText);
     paymentsY -= 17;
     for (const payment of received) {
       const kind = PAYMENT_TYPE_LABELS[payment.type] ?? payment.type;
       const label = `${formatDate(payment.processedAt || payment.createdAt, settings)}  ${PAYMENT_METHOD_LABELS[payment.method] ?? payment.method} · ${kind}`;
-      content += text(L, paymentsY, fit(label, paymentsRight - L - 80, 8.5), 8.5, "F1", body);
-      content += textRight(paymentsRight, paymentsY, amount(payment.type === "REFUND" ? -payment.amount : payment.amount), 8.5, "F1", ink);
+      content += text(L, paymentsY, fit(label, paymentsAmountX - L - 10, 8.5), 8.5, "F1", body);
+      content += text(paymentsAmountX, paymentsY, amount(payment.type === "REFUND" ? -payment.amount : payment.amount), 8.5, "F1", ink);
       paymentsY -= 15;
     }
     if (figures.received.length > received.length) {
