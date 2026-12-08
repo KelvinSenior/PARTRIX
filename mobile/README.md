@@ -29,25 +29,44 @@ release reaches the app immediately, with no Play Store update needed. The nativ
 The app URL comes from `PARTRIX_APP_URL` at sync time (default `https://partrix.app`). **Always run
 `npm run sync` without it before a release build**, or the release would point at your computer.
 
-## Test on the emulator against your computer
+## Test on your computer (emulator or a phone on USB)
 
 ```bash
-# 1. Web app: production build on port 3012
-npm run build && npx next start -p 3012          # in the project root
+# Terminal 1, project root: production build of the web app on port 3012
+npm run build
+npx next start -p 3012
 
-# 2. The production server expects HTTPS (it redirects otherwise). For local testing, put a tiny
-#    forwarder on 3013 that adds "x-forwarded-proto: https" and forwards to 3012.
+# Terminal 2, mobile/: forwarder on 3013 that marks requests as HTTPS (the production server needs it)
+npm run local-proxy
 
-# 3. App pointed at localhost:3013
-cd mobile
-PARTRIX_APP_URL=http://localhost:3013 npm run sync
-cd android && ./gradlew assembleDebug
-adb install -r app/build/outputs/apk/debug/app-debug.apk
-adb reverse tcp:3013 tcp:3013                     # the emulator's localhost:3013 → your computer
+# Terminal 3, mobile/: point the app at localhost:3013 and open Android Studio
+npm run sync:local
+npm run open
 ```
 
-Local builds (`http://` URLs) allow plain HTTP and enable Chrome remote debugging (`chrome://inspect`).
-Production builds allow neither.
+In Android Studio, pick the emulator (or your USB phone) and press **Run**. Then let the device reach
+your computer's port 3013:
+
+```bash
+adb reverse tcp:3013 tcp:3013     # adb is in %LOCALAPPDATA%AndroidSdkplatform-tools
+```
+
+Run `adb reverse` again whenever the emulator restarts or the phone is reconnected. Local builds allow plain
+HTTP and Chrome remote debugging (`chrome://inspect`); production builds allow neither.
+
+**When you're done, run `npm run sync`** to point the project back at the production URL.
+
+## Test against the deployed site (any phone, no cable)
+
+```bash
+npx cross-env PARTRIX_APP_URL=https://your-site.vercel.app npm run sync     # in mobile/
+npm run open
+```
+
+In Android Studio choose **Build → Generate App Bundles or APKs → Generate APKs**.
+
+Copy `android/app/build/outputs/apk/debug/app-debug.apk` to the phone (USB, Google Drive or email), open
+it and allow "Install unknown apps" when asked.
 
 ## Release build (for Google Play)
 

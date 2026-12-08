@@ -5,8 +5,10 @@
   "scripts": {
     "prepare-www": "node scripts/prepare-www.mjs",
     "sync": "npm run prepare-www && cap sync android",
-    "assets": "node scripts/make-assets.mjs && capacitor-assets generate --android --iconBackgroundColor \"#050816\" --iconBackgroundColorDark \"#050816\" --splashBackgroundColor \"#050816\" --splashBackgroundColorDark \"#050816\"",
-    "open": "cap open android"
+    "sync:local": "cross-env PARTRIX_APP_URL=http://localhost:3013 npm run sync",
+    "local-proxy": "node scripts/local-proxy.mjs",
+    "open": "cap open android",
+    "assets": "node scripts/make-assets.mjs && capacitor-assets generate --android --iconBackgroundColor \"#050816\" --iconBackgroundColorDark \"#050816\" --splashBackgroundColor \"#050816\" --splashBackgroundColorDark \"#050816\""
   },
   "keywords": [],
   "type": "commonjs",
@@ -19,7 +21,8 @@
   },
   "devDependencies": {
     "@capacitor/assets": "^4.0.0",
-    "@capacitor/cli": "^9.1.1"
+    "@capacitor/cli": "^9.1.1",
+    "cross-env": "^10.1.0"
   },
   "private": true
 }
