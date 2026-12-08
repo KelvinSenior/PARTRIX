@@ -67,6 +67,20 @@ dependencies {
 
 apply from: 'capacitor.build.gradle'
 
+// Guard: never build a release that is still set up for local testing (`npm run sync:local`),
+// which points at http://localhost and allows unencrypted traffic. Run `npm run sync` first.
+tasks.matching { it.name == "preReleaseBuild" }.configureEach {
+    doFirst {
+        def capConfig = file("src/main/assets/capacitor.config.json")
+        def securityConfig = file("src/main/res/xml/network_security_config.xml")
+        def localUrl = capConfig.exists() && capConfig.text.contains('"url": "http://')
+        def cleartext = securityConfig.exists() && securityConfig.text.contains('cleartextTrafficPermitted="true"')
+        if (localUrl || cleartext) {
+            throw new GradleException("Release build blocked: the app is still set up for local testing. Run `npm run sync` in mobile/ first.")
+        }
+    }
+}
+
 try {
     def servicesJSON = file('google-services.json')
     if (servicesJSON.text) {
