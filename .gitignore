@@ -45,7 +45,6 @@ next-env.d.ts
 !/public/uploads/inventory/.gitkeep
 
 .vercel
-.env*
 
 # local artifacts
 /tmp
