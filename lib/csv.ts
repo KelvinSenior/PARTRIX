@@ -25,7 +25,9 @@ export function csvHeaders(filename: string) {
   return {
     "Content-Type": "text/csv; charset=utf-8",
     "Content-Disposition": `attachment; filename="${filename.replace(/[^\w.-]/g, "_")}"`,
-    "Cache-Control": "no-store",
+    "Cache-Control": "no-store, no-cache, max-age=0, must-revalidate",
+    Pragma: "no-cache",
+    Expires: "0",
   };
 }
 

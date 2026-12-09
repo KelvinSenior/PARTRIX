@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { BOOKING_ITEM_ORDER } from "@/services/booking";
 import { ConflictError, InvalidOperationError, NotFoundError } from "@/lib/domainErrors";
 import { requirePermission } from "@/lib/permissions";
 import { hasPermission } from "@/lib/rolePolicy";
@@ -201,6 +202,7 @@ export async function getCustomerBookings(id: string): Promise<CustomerBookingSu
     include: {
       bookingItems: {
         include: { inventoryItem: true },
+        orderBy: BOOKING_ITEM_ORDER,
       },
     },
     orderBy: { eventDate: "desc" },

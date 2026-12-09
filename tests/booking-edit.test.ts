@@ -24,7 +24,7 @@ vi.mock("@/services/settings", () => ({ getOrganizationSettings }));
 vi.mock("@/services/audit", () => ({ logActivity: vi.fn() }));
 vi.mock("@/services/notification", () => ({ createNotification: vi.fn() }));
 
-import { createBooking, returnBookingItems, updateBookingItems, updateBookingStatus } from "@/services/booking";
+import { BOOKING_ITEM_ORDER, createBooking, returnBookingItems, updateBookingItems, updateBookingStatus } from "@/services/booking";
 import { bookingMoneySchema, bookingPayloadSchema } from "@/lib/bookingValidation";
 
 const decimal = (value: number) => ({ toString: () => value.toFixed(2), toNumber: () => value });
@@ -335,6 +335,32 @@ describe("booking item reservation edits", () => {
     expect(tx.inventoryItem.update).not.toHaveBeenCalled();
     expect(tx.booking.update).toHaveBeenCalledWith(expect.objectContaining({
       data: expect.objectContaining({ totalAmount: "40.00", depositAmount: "8.00", balanceDue: "48.00" }),
+    }));
+  });
+
+  it("saves items in the order they were submitted, so invoices match the edited list", async () => {
+    tx.inventoryItem.findMany.mockResolvedValue([
+      { id: "item-a", name: "Chair", status: "AVAILABLE", totalQuantity: 10, unitPrice: decimal(10) },
+      { id: "item-b", name: "Table", status: "AVAILABLE", totalQuantity: 8, unitPrice: decimal(20) },
+    ]);
+
+    // The new Table goes first, the existing Chair second.
+    await updateBookingItems("booking-a", {
+      items: [
+        { inventoryItemId: "item-b", quantity: 1 },
+        { bookingItemId: "booking-item-a", inventoryItemId: "item-a", quantity: 1 },
+      ],
+    });
+
+    expect(tx.bookingItem.create).toHaveBeenCalledWith(expect.objectContaining({
+      data: expect.objectContaining({ inventoryItemId: "item-b", position: 0 }),
+    }));
+    expect(tx.bookingItem.update).toHaveBeenCalledWith(expect.objectContaining({
+      where: { id: "booking-item-a", organizationId: "org-a" },
+      data: expect.objectContaining({ position: 1 }),
+    }));
+    expect(tx.booking.update).toHaveBeenCalledWith(expect.objectContaining({
+      include: expect.objectContaining({ bookingItems: expect.objectContaining({ orderBy: BOOKING_ITEM_ORDER }) }),
     }));
   });
 

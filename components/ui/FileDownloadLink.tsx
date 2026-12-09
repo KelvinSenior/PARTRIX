@@ -17,6 +17,17 @@ type FileDownloadLinkProps = {
   newTab?: boolean;
 };
 
+/**
+ * The same address with a one-off parameter. Files like invoices change when a booking is
+ * edited, but their address doesn't, so phones (iPhone's PDF viewer especially) could show
+ * a copy they already had. A fresh address on every tap always fetches the current file.
+ */
+function freshUrl(href: string) {
+  const url = new URL(href, window.location.href);
+  url.searchParams.set("_", String(Date.now()));
+  return url.pathname + url.search;
+}
+
 /** Name from Content-Disposition, e.g. attachment; filename="INV-001.pdf". */
 function fileNameFrom(response: Response, fallback: string) {
   const header = response.headers.get("content-disposition") ?? "";
@@ -63,12 +74,16 @@ export default function FileDownloadLink({ href, className, children, onClick, n
 
   async function handleClick(event: MouseEvent<HTMLAnchorElement>) {
     onClick?.();
-    if (!shouldUseShareSheet()) return; // normal download
+    const url = freshUrl(href);
+    if (!shouldUseShareSheet()) {
+      event.currentTarget.href = url; // normal download, from a fresh address
+      return;
+    }
     event.preventDefault();
     if (busy) return;
     setBusy(true);
     try {
-      const response = await fetch(href, { credentials: "include" });
+      const response = await fetch(url, { credentials: "include", cache: "no-store" });
       if (!response.ok) throw new Error("The file couldn't be downloaded. Please try again.");
       const blob = await response.blob();
       const fallbackName = new URL(href, window.location.href).pathname.split("/").pop() || "partrix-file";

@@ -58,6 +58,9 @@ function getRentalDays(eventDate: Date, returnDate: Date | null): number {
   return Math.max(1, Math.floor((endUtc - startUtc) / 86_400_000) + 1);
 }
 
+/** Booking items in the order they were entered (items saved together share a createdAt). */
+export const BOOKING_ITEM_ORDER = [{ position: "asc" as const }, { createdAt: "asc" as const }, { id: "asc" as const }];
+
 function serializeBookingItem(item: any): BookingDTO["bookingItems"][number] {
   return {
     id: item.id,
@@ -217,7 +220,7 @@ export async function createBooking(payload: BookingPayload): Promise<BookingDTO
       { client: tx, timeZone: settings.localization.timeZone },
     );
 
-    const itemsData = payload.items.map((item) => {
+    const itemsData = payload.items.map((item, position) => {
       const inventoryItem = inventoryItems.find((record) => record.id === item.inventoryItemId);
       if (!inventoryItem) {
         throw new InvalidOperationError("Selected inventory item no longer exists.");
@@ -243,6 +246,7 @@ export async function createBooking(payload: BookingPayload): Promise<BookingDTO
         discount: item.discount.toString(),
         totalPrice: Math.max(toCents(inventoryItem.unitPrice) * item.quantity * rentalDays - toCents(item.discount), 0) / 100,
         notes: item.notes ?? null,
+        position,
       };
     });
 
@@ -281,6 +285,7 @@ export async function createBooking(payload: BookingPayload): Promise<BookingDTO
         customer: true,
         bookingItems: {
           include: { inventoryItem: true },
+          orderBy: BOOKING_ITEM_ORDER,
         },
       },
     });
@@ -324,7 +329,7 @@ export async function createBooking(payload: BookingPayload): Promise<BookingDTO
         } as any,
         include: {
           customer: true,
-          bookingItems: { include: { inventoryItem: true } },
+          bookingItems: { include: { inventoryItem: true }, orderBy: BOOKING_ITEM_ORDER },
         },
       });
 
@@ -533,7 +538,7 @@ export async function getBooking(id: string): Promise<BookingDTO | null> {
     where: { id, organizationId: user.organizationId! },
     include: {
       customer: true,
-      bookingItems: { include: { inventoryItem: true } },
+      bookingItems: { include: { inventoryItem: true }, orderBy: BOOKING_ITEM_ORDER },
     },
   });
 
@@ -684,7 +689,7 @@ export async function returnBookingItems(
       },
       include: {
         customer: true,
-        bookingItems: { include: { inventoryItem: true } },
+        bookingItems: { include: { inventoryItem: true }, orderBy: BOOKING_ITEM_ORDER },
       },
     });
 
@@ -844,8 +849,9 @@ export async function updateBookingItems(
         await tx.bookingItem.delete({ where: { id: oldItem.id, organizationId } });
       }
     }
-    for (const item of itemChanges) {
+    for (const [position, item] of itemChanges.entries()) {
       const data = {
+        position, // keep the order the items were submitted in
         inventoryItemId: item.inventoryItemId,
         quantity: item.quantity,
         unitPrice: (item.unitPriceCents / 100).toFixed(2),
@@ -893,7 +899,7 @@ export async function updateBookingItems(
       },
       include: {
         customer: true,
-        bookingItems: { include: { inventoryItem: true } },
+        bookingItems: { include: { inventoryItem: true }, orderBy: BOOKING_ITEM_ORDER },
       },
     });
 
@@ -956,7 +962,7 @@ export async function cancelBooking(bookingId: string): Promise<BookingDTO> {
       data: { status: "CANCELLED" },
       include: {
         customer: true,
-        bookingItems: { include: { inventoryItem: true } },
+        bookingItems: { include: { inventoryItem: true }, orderBy: BOOKING_ITEM_ORDER },
       },
     });
 
@@ -1111,7 +1117,7 @@ export async function updateBookingStatus(
       data: { status: newStatus },
       include: {
         customer: true,
-        bookingItems: { include: { inventoryItem: true } },
+        bookingItems: { include: { inventoryItem: true }, orderBy: BOOKING_ITEM_ORDER },
       },
     });
 
